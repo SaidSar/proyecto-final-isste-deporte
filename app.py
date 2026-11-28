@@ -224,6 +224,7 @@ tab1, tab2 = st.tabs([f"Evolución de {oficina}", f"Comparativo nacional {anio_r
 with tab1:
     serie = hist_of[[OBJETIVO]].rename(columns={OBJETIVO: "Esta oficina"})
     serie["Mediana nacional"] = [paquete["mediana_objetivo"].get(int(a)) for a in serie.index]
+    serie.index = serie.index.astype(str)  # evita que los años se muestren como "2,013"
     st.line_chart(serie)
     st.caption("Servicios deportivos a derechohabientes por año. Las cifras bajan desde 2020.")
 with tab2:
