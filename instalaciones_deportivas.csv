@@ -1,0 +1,129 @@
+clave,entidad,clase,descripcion,total,poblacion,anio_poblacion,fecha_consulta
+01,Aguascalientes,713941,Clubes deportivos (sector privado),2,1539174,2025,2026-12-01
+01,Aguascalientes,713942,Clubes deportivos (sector publico),2,1539174,2025,2026-12-01
+01,Aguascalientes,713943,Centros de acondicionamiento fisico (sector privado),396,1539174,2025,2026-12-01
+01,Aguascalientes,713944,Centros de acondicionamiento fisico (sector publico),26,1539174,2025,2026-12-01
+02,Baja California,713941,Clubes deportivos (sector privado),15,4009678,2025,2026-12-01
+02,Baja California,713942,Clubes deportivos (sector publico),4,4009678,2025,2026-12-01
+02,Baja California,713943,Centros de acondicionamiento fisico (sector privado),756,4009678,2025,2026-12-01
+02,Baja California,713944,Centros de acondicionamiento fisico (sector publico),76,4009678,2025,2026-12-01
+03,Baja California Sur,713941,Clubes deportivos (sector privado),4,961514,2025,2026-12-01
+03,Baja California Sur,713942,Clubes deportivos (sector publico),1,961514,2025,2026-12-01
+03,Baja California Sur,713943,Centros de acondicionamiento fisico (sector privado),274,961514,2025,2026-12-01
+03,Baja California Sur,713944,Centros de acondicionamiento fisico (sector publico),11,961514,2025,2026-12-01
+04,Campeche,713941,Clubes deportivos (sector privado),1,968673,2025,2026-12-01
+04,Campeche,713942,Clubes deportivos (sector publico),1,968673,2025,2026-12-01
+04,Campeche,713943,Centros de acondicionamiento fisico (sector privado),236,968673,2025,2026-12-01
+04,Campeche,713944,Centros de acondicionamiento fisico (sector publico),21,968673,2025,2026-12-01
+05,Coahuila,713941,Clubes deportivos (sector privado),26,3415128,2025,2026-12-01
+05,Coahuila,713942,Clubes deportivos (sector publico),0,3415128,2025,2026-12-01
+05,Coahuila,713943,Centros de acondicionamiento fisico (sector privado),822,3415128,2025,2026-12-01
+05,Coahuila,713944,Centros de acondicionamiento fisico (sector publico),71,3415128,2025,2026-12-01
+06,Colima,713941,Clubes deportivos (sector privado),8,762212,2025,2026-12-01
+06,Colima,713942,Clubes deportivos (sector publico),1,762212,2025,2026-12-01
+06,Colima,713943,Centros de acondicionamiento fisico (sector privado),213,762212,2025,2026-12-01
+06,Colima,713944,Centros de acondicionamiento fisico (sector publico),32,762212,2025,2026-12-01
+07,Chiapas,713941,Clubes deportivos (sector privado),10,5860728,2025,2026-12-01
+07,Chiapas,713942,Clubes deportivos (sector publico),3,5860728,2025,2026-12-01
+07,Chiapas,713943,Centros de acondicionamiento fisico (sector privado),830,5860728,2025,2026-12-01
+07,Chiapas,713944,Centros de acondicionamiento fisico (sector publico),62,5860728,2025,2026-12-01
+08,Chihuahua,713941,Clubes deportivos (sector privado),20,3903944,2025,2026-12-01
+08,Chihuahua,713942,Clubes deportivos (sector publico),2,3903944,2025,2026-12-01
+08,Chihuahua,713943,Centros de acondicionamiento fisico (sector privado),937,3903944,2025,2026-12-01
+08,Chihuahua,713944,Centros de acondicionamiento fisico (sector publico),131,3903944,2025,2026-12-01
+09,Ciudad de Mexico,713941,Clubes deportivos (sector privado),61,9216407,2025,2026-12-01
+09,Ciudad de Mexico,713942,Clubes deportivos (sector publico),10,9216407,2025,2026-12-01
+09,Ciudad de Mexico,713943,Centros de acondicionamiento fisico (sector privado),2018,9216407,2025,2026-12-01
+09,Ciudad de Mexico,713944,Centros de acondicionamiento fisico (sector publico),267,9216407,2025,2026-12-01
+10,Durango,713941,Clubes deportivos (sector privado),4,1943290,2025,2026-12-01
+10,Durango,713942,Clubes deportivos (sector publico),2,1943290,2025,2026-12-01
+10,Durango,713943,Centros de acondicionamiento fisico (sector privado),371,1943290,2025,2026-12-01
+10,Durango,713944,Centros de acondicionamiento fisico (sector publico),46,1943290,2025,2026-12-01
+11,Guanajuato,713941,Clubes deportivos (sector privado),24,6446935,2025,2026-12-01
+11,Guanajuato,713942,Clubes deportivos (sector publico),7,6446935,2025,2026-12-01
+11,Guanajuato,713943,Centros de acondicionamiento fisico (sector privado),1697,6446935,2025,2026-12-01
+11,Guanajuato,713944,Centros de acondicionamiento fisico (sector publico),135,6446935,2025,2026-12-01
+12,Guerrero,713941,Clubes deportivos (sector privado),4,3418902,2025,2026-12-01
+12,Guerrero,713942,Clubes deportivos (sector publico),2,3418902,2025,2026-12-01
+12,Guerrero,713943,Centros de acondicionamiento fisico (sector privado),604,3418902,2025,2026-12-01
+12,Guerrero,713944,Centros de acondicionamiento fisico (sector publico),64,3418902,2025,2026-12-01
+13,Hidalgo,713941,Clubes deportivos (sector privado),8,3245595,2025,2026-12-01
+13,Hidalgo,713942,Clubes deportivos (sector publico),6,3245595,2025,2026-12-01
+13,Hidalgo,713943,Centros de acondicionamiento fisico (sector privado),763,3245595,2025,2026-12-01
+13,Hidalgo,713944,Centros de acondicionamiento fisico (sector publico),48,3245595,2025,2026-12-01
+14,Jalisco,713941,Clubes deportivos (sector privado),30,8679851,2025,2026-12-01
+14,Jalisco,713942,Clubes deportivos (sector publico),16,8679851,2025,2026-12-01
+14,Jalisco,713943,Centros de acondicionamiento fisico (sector privado),2151,8679851,2025,2026-12-01
+14,Jalisco,713944,Centros de acondicionamiento fisico (sector publico),330,8679851,2025,2026-12-01
+15,Estado de Mexico,713941,Clubes deportivos (sector privado),45,17612480,2025,2026-12-01
+15,Estado de Mexico,713942,Clubes deportivos (sector publico),8,17612480,2025,2026-12-01
+15,Estado de Mexico,713943,Centros de acondicionamiento fisico (sector privado),4451,17612480,2025,2026-12-01
+15,Estado de Mexico,713944,Centros de acondicionamiento fisico (sector publico),302,17612480,2025,2026-12-01
+16,Michoacan,713941,Clubes deportivos (sector privado),20,4889574,2025,2026-12-01
+16,Michoacan,713942,Clubes deportivos (sector publico),13,4889574,2025,2026-12-01
+16,Michoacan,713943,Centros de acondicionamiento fisico (sector privado),1510,4889574,2025,2026-12-01
+16,Michoacan,713944,Centros de acondicionamiento fisico (sector publico),147,4889574,2025,2026-12-01
+17,Morelos,713941,Clubes deportivos (sector privado),9,1997217,2025,2026-12-01
+17,Morelos,713942,Clubes deportivos (sector publico),2,1997217,2025,2026-12-01
+17,Morelos,713943,Centros de acondicionamiento fisico (sector privado),545,1997217,2025,2026-12-01
+17,Morelos,713944,Centros de acondicionamiento fisico (sector publico),52,1997217,2025,2026-12-01
+18,Nayarit,713941,Clubes deportivos (sector privado),5,1299075,2025,2026-12-01
+18,Nayarit,713942,Clubes deportivos (sector publico),1,1299075,2025,2026-12-01
+18,Nayarit,713943,Centros de acondicionamiento fisico (sector privado),324,1299075,2025,2026-12-01
+18,Nayarit,713944,Centros de acondicionamiento fisico (sector publico),31,1299075,2025,2026-12-01
+19,Nuevo Leon,713941,Clubes deportivos (sector privado),38,6291899,2025,2026-12-01
+19,Nuevo Leon,713942,Clubes deportivos (sector publico),6,6291899,2025,2026-12-01
+19,Nuevo Leon,713943,Centros de acondicionamiento fisico (sector privado),1350,6291899,2025,2026-12-01
+19,Nuevo Leon,713944,Centros de acondicionamiento fisico (sector publico),227,6291899,2025,2026-12-01
+20,Oaxaca,713941,Clubes deportivos (sector privado),1,4169180,2025,2026-12-01
+20,Oaxaca,713942,Clubes deportivos (sector publico),2,4169180,2025,2026-12-01
+20,Oaxaca,713943,Centros de acondicionamiento fisico (sector privado),740,4169180,2025,2026-12-01
+20,Oaxaca,713944,Centros de acondicionamiento fisico (sector publico),46,4169180,2025,2026-12-01
+21,Puebla,713941,Clubes deportivos (sector privado),14,6851933,2025,2026-12-01
+21,Puebla,713942,Clubes deportivos (sector publico),3,6851933,2025,2026-12-01
+21,Puebla,713943,Centros de acondicionamiento fisico (sector privado),1589,6851933,2025,2026-12-01
+21,Puebla,713944,Centros de acondicionamiento fisico (sector publico),108,6851933,2025,2026-12-01
+22,Queretaro,713941,Clubes deportivos (sector privado),12,2606836,2025,2026-12-01
+22,Queretaro,713942,Clubes deportivos (sector publico),3,2606836,2025,2026-12-01
+22,Queretaro,713943,Centros de acondicionamiento fisico (sector privado),615,2606836,2025,2026-12-01
+22,Queretaro,713944,Centros de acondicionamiento fisico (sector publico),42,2606836,2025,2026-12-01
+23,Quintana Roo,713941,Clubes deportivos (sector privado),3,2100792,2025,2026-12-01
+23,Quintana Roo,713942,Clubes deportivos (sector publico),4,2100792,2025,2026-12-01
+23,Quintana Roo,713943,Centros de acondicionamiento fisico (sector privado),416,2100792,2025,2026-12-01
+23,Quintana Roo,713944,Centros de acondicionamiento fisico (sector publico),20,2100792,2025,2026-12-01
+24,San Luis Potosi,713941,Clubes deportivos (sector privado),12,2889524,2025,2026-12-01
+24,San Luis Potosi,713942,Clubes deportivos (sector publico),2,2889524,2025,2026-12-01
+24,San Luis Potosi,713943,Centros de acondicionamiento fisico (sector privado),742,2889524,2025,2026-12-01
+24,San Luis Potosi,713944,Centros de acondicionamiento fisico (sector publico),93,2889524,2025,2026-12-01
+25,Sinaloa,713941,Clubes deportivos (sector privado),20,3102935,2025,2026-12-01
+25,Sinaloa,713942,Clubes deportivos (sector publico),2,3102935,2025,2026-12-01
+25,Sinaloa,713943,Centros de acondicionamiento fisico (sector privado),725,3102935,2025,2026-12-01
+25,Sinaloa,713944,Centros de acondicionamiento fisico (sector publico),65,3102935,2025,2026-12-01
+26,Sonora,713941,Clubes deportivos (sector privado),9,3049889,2025,2026-12-01
+26,Sonora,713942,Clubes deportivos (sector publico),3,3049889,2025,2026-12-01
+26,Sonora,713943,Centros de acondicionamiento fisico (sector privado),736,3049889,2025,2026-12-01
+26,Sonora,713944,Centros de acondicionamiento fisico (sector publico),84,3049889,2025,2026-12-01
+27,Tabasco,713941,Clubes deportivos (sector privado),3,2527009,2025,2026-12-01
+27,Tabasco,713942,Clubes deportivos (sector publico),4,2527009,2025,2026-12-01
+27,Tabasco,713943,Centros de acondicionamiento fisico (sector privado),357,2527009,2025,2026-12-01
+27,Tabasco,713944,Centros de acondicionamiento fisico (sector publico),31,2527009,2025,2026-12-01
+28,Tamaulipas,713941,Clubes deportivos (sector privado),16,3620715,2025,2026-12-01
+28,Tamaulipas,713942,Clubes deportivos (sector publico),2,3620715,2025,2026-12-01
+28,Tamaulipas,713943,Centros de acondicionamiento fisico (sector privado),816,3620715,2025,2026-12-01
+28,Tamaulipas,713944,Centros de acondicionamiento fisico (sector publico),74,3620715,2025,2026-12-01
+29,Tlaxcala,713941,Clubes deportivos (sector privado),3,1419482,2025,2026-12-01
+29,Tlaxcala,713942,Clubes deportivos (sector publico),1,1419482,2025,2026-12-01
+29,Tlaxcala,713943,Centros de acondicionamiento fisico (sector privado),415,1419482,2025,2026-12-01
+29,Tlaxcala,713944,Centros de acondicionamiento fisico (sector publico),29,1419482,2025,2026-12-01
+30,Veracruz,713941,Clubes deportivos (sector privado),24,7917876,2025,2026-12-01
+30,Veracruz,713942,Clubes deportivos (sector publico),6,7917876,2025,2026-12-01
+30,Veracruz,713943,Centros de acondicionamiento fisico (sector privado),1731,7917876,2025,2026-12-01
+30,Veracruz,713944,Centros de acondicionamiento fisico (sector publico),179,7917876,2025,2026-12-01
+31,Yucatan,713941,Clubes deportivos (sector privado),7,2506448,2025,2026-12-01
+31,Yucatan,713942,Clubes deportivos (sector publico),2,2506448,2025,2026-12-01
+31,Yucatan,713943,Centros de acondicionamiento fisico (sector privado),737,2506448,2025,2026-12-01
+31,Yucatan,713944,Centros de acondicionamiento fisico (sector publico),30,2506448,2025,2026-12-01
+32,Zacatecas,713941,Clubes deportivos (sector privado),4,1686419,2025,2026-12-01
+32,Zacatecas,713942,Clubes deportivos (sector publico),4,1686419,2025,2026-12-01
+32,Zacatecas,713943,Centros de acondicionamiento fisico (sector privado),498,1686419,2025,2026-12-01
+32,Zacatecas,713944,Centros de acondicionamiento fisico (sector publico),109,1686419,2025,2026-12-01

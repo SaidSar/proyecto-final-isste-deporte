@@ -471,12 +471,25 @@ with tab_panel:
                     f"\n- Clima de los próximos 7 días: oficinas con calor extremo algún día: {calor}; "
                     f"con lluvia probable algún día: {lluvia}."
                 )
+            linea_inst = ""
+            if INST is not None:
+                ti_plan = tabla_instalaciones(INST)
+                bajo_plan = float(ti_plan["por_100mil"].quantile(0.25))
+                rojas_plan = tabla[tabla["Prob. demanda alta (%)"] >= 65][["Oficina"]].copy()
+                rojas_plan["clave"] = rojas_plan["Oficina"].map(CLAVE_ENTIDAD)
+                rojas_plan = rojas_plan.merge(ti_plan[["clave", "por_100mil"]], on="clave", how="left")
+                pocas_plan = rojas_plan[rojas_plan["por_100mil"] <= bajo_plan]["Oficina"].tolist()
+                linea_inst = (
+                    f"\n- Oficinas con demanda alta que están entre el 25 % de estados con menos instalaciones deportivas por "
+                    f"habitante ({bajo_plan:.0f} o menos por cada 100 mil habitantes, según el directorio DENUE de INEGI): "
+                    f"{', '.join(pocas_plan[:8]) or 'ninguna'}."
+                )
             usuario = f"""Panorama de servicios deportivos del ISSSTE en {anio_ref} (modelo de Machine Learning):
 - Oficinas analizadas: {len(tabla)}; con demanda alta: {n_alta}.
 - Oficinas donde reforzar primero (probabilidad de demanda alta): {top}.
 - Oficinas donde impulsar la participación (el porcentaje es la probabilidad de que su demanda sea BAJA, es decir, que quede por debajo de la oficina típica del país; NO es probabilidad de aumento): {bajo}.
 - Oficinas con mejor desempeño histórico (referentes de buenas prácticas): {', '.join(mejores)}.
-- Servicios deportivos de la oficina típica del país: {mediana_ref:,.0f}.{linea_clima}
+- Servicios deportivos de la oficina típica del país: {mediana_ref:,.0f}.{linea_clima}{linea_inst}
 
 Redacta en Markdown, en máximo 320 palabras, un plan para quien coordina el deporte a nivel nacional:
 1. **Panorama:** qué muestra el mapa nacional.
@@ -698,7 +711,8 @@ if tab_inst is not None:
         fecha_inst = str(INST["fecha_consulta"].iloc[0]) if "fecha_consulta" in INST.columns else ""
         st.caption(
             "Gimnasios, centros de acondicionamiento físico y clubes deportivos, **públicos y privados**, según el directorio "
-            f"DENUE de INEGI (consulta del {fecha_inst}). No incluye parques ni canchas sin registro como negocio."
+            f"DENUE de INEGI (consulta del {fecha_inst}). Es un directorio de unidades económicas: puede no incluir parques, "
+            "canchas o espacios que no estén registrados así."
         )
         ti = tabla_instalaciones(INST)
         mediana_100 = float(ti["por_100mil"].median())
@@ -712,8 +726,9 @@ if tab_inst is not None:
         if not fila.empty:
             f = fila.iloc[0]
             lugar = int((ti["por_100mil"] > f["por_100mil"]).sum()) + 1
+            nombre_ent = oficina if f["entidad"] == oficina else f"{oficina} ({f['entidad']})"
             st.info(
-                f"**{oficina}** ({f['entidad']}): **{f['total']:,.0f}** instalaciones, **{f['por_100mil']:,.0f}** por cada 100 mil "
+                f"**{nombre_ent}**: **{f['total']:,.0f}** instalaciones, **{f['por_100mil']:,.0f}** por cada 100 mil "
                 f"habitantes: lugar {lugar} de {len(ti)} entre los estados."
             )
 
@@ -724,10 +739,14 @@ if tab_inst is not None:
             rojas = prioridades[prioridades["Prob. demanda alta (%)"] >= 65][["Oficina"]].copy()
             rojas["clave"] = rojas["Oficina"].map(CLAVE_ENTIDAD)
             rojas = rojas.merge(ti[["clave", "entidad", "total", "por_100mil"]], on="clave", how="left")
-            pocas = rojas[rojas["por_100mil"] < mediana_100].sort_values("por_100mil")
-            st.markdown(f"**🔴 Con demanda alta en {anio_ref} y pocas instalaciones** (por debajo del estado típico)")
+            umbral_bajo = float(ti["por_100mil"].quantile(0.25))
+            pocas = rojas[rojas["por_100mil"] <= umbral_bajo].sort_values("por_100mil")
+            st.markdown(
+                f"**🔴 Con demanda alta en {anio_ref} y pocas instalaciones** "
+                f"(entre el 25 % de estados con menos: {umbral_bajo:.0f} o menos por cada 100 mil habitantes)"
+            )
             if pocas.empty:
-                st.success("Ninguna oficina con demanda alta tiene instalaciones por debajo del estado típico.")
+                st.success("Ninguna oficina con demanda alta está entre el 25 % de estados con menos instalaciones por habitante.")
             else:
                 st.dataframe(
                     pocas[["Oficina", "entidad", "total", "por_100mil"]].rename(
