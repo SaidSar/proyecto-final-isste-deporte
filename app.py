@@ -2,8 +2,9 @@
 # COORDINACIÓN DEL DEPORTE EN EL ISSSTE: MACHINE LEARNING + GROQ API
 # Proyecto Final ISOF CLASS - datos.gob.mx (categoria Deporte)
 # Usuario: la persona encargada de administrar y coordinar lo deportivo en el ISSSTE.
-#   Pestanas: resumen nacional, revisar una oficina, que ha funcionado (historico)
-#   y real vs. simulado (con simulador de escenarios).
+#   Pestanas: resumen nacional, revisar una oficina, que ha funcionado (historico),
+#   real vs. simulado (con simulador de escenarios), clima de la semana (Open-Meteo)
+#   e instalaciones deportivas (DENUE de INEGI; aparece cuando existe el archivo).
 # Solo se usan variables deportivas (servicios deportivos y fomento deportivo).
 # ==============================================================================
 
@@ -49,6 +50,61 @@ MET = paquete["metricas"]
 ET_FOMENTO = "Actividades de fomento deportivo para pensionados y jubilados"
 ET_ANTERIOR = "Servicios deportivos a derechohabientes el año anterior"
 ET_OBJETIVO = "Servicios deportivos a derechohabientes"
+
+# Lo genera actualizar_instalaciones.py (necesita un token gratuito de INEGI); si no existe, esa pestaña no aparece
+ARCHIVO_INSTALACIONES = CARPETA / "instalaciones_deportivas.csv"
+
+# Ciudad principal de cada oficina (para consultar el clima): (ciudad, latitud, longitud)
+_CDMX = ("Ciudad de México", 19.4326, -99.1332)
+CIUDADES = {
+    "Aguascalientes": ("Aguascalientes", 21.8853, -102.2916),
+    "Baja California": ("Mexicali", 32.6245, -115.4523),
+    "Baja California Sur": ("La Paz", 24.1426, -110.3128),
+    "CDMX Norte": _CDMX,
+    "CDMX Oriente": _CDMX,
+    "CDMX Poniente": _CDMX,
+    "CDMX Sur": _CDMX,
+    "Oficinas Centrales": _CDMX,
+    "Campeche": ("Campeche", 19.8301, -90.5349),
+    "Chiapas": ("Tuxtla Gutiérrez", 16.7531, -93.1161),
+    "Chihuahua": ("Chihuahua", 28.6353, -106.0889),
+    "Coahuila": ("Saltillo", 25.4232, -101.0053),
+    "Colima": ("Colima", 19.2433, -103.7250),
+    "Durango": ("Durango", 24.0277, -104.6532),
+    "Guanajuato": ("Guanajuato", 21.0190, -101.2574),
+    "Guerrero": ("Chilpancingo", 17.5506, -99.5058),
+    "Hidalgo": ("Pachuca", 20.1011, -98.7591),
+    "Jalisco": ("Guadalajara", 20.6597, -103.3496),
+    "Mexico": ("Toluca", 19.2826, -99.6557),
+    "Michoacan": ("Morelia", 19.7060, -101.1950),
+    "Morelos": ("Cuernavaca", 18.9242, -99.2216),
+    "Nayarit": ("Tepic", 21.5042, -104.8946),
+    "Nuevo Leon": ("Monterrey", 25.6866, -100.3161),
+    "Oaxaca": ("Oaxaca de Juárez", 17.0732, -96.7266),
+    "Puebla": ("Puebla", 19.0414, -98.2063),
+    "Queretaro": ("Querétaro", 20.5888, -100.3899),
+    "Quintana Roo": ("Chetumal", 18.5001, -88.2961),
+    "San Luis Potosi": ("San Luis Potosí", 22.1565, -100.9855),
+    "Sinaloa": ("Culiacán", 24.8091, -107.3940),
+    "Sonora": ("Hermosillo", 29.0729, -110.9559),
+    "Tabasco": ("Villahermosa", 17.9892, -92.9475),
+    "Tamaulipas": ("Ciudad Victoria", 23.7369, -99.1411),
+    "Tlaxcala": ("Tlaxcala", 19.3182, -98.2375),
+    "Veracruz": ("Xalapa", 19.5438, -96.9102),
+    "Yucatan": ("Mérida", 20.9674, -89.5926),
+    "Zacatecas": ("Zacatecas", 22.7709, -102.5832),
+}
+
+# Clave de entidad de INEGI de cada oficina (las 4 zonas de la CDMX y Oficinas Centrales son la entidad 09)
+CLAVE_ENTIDAD = {
+    "Aguascalientes": "01", "Baja California": "02", "Baja California Sur": "03", "Campeche": "04", "Coahuila": "05",
+    "Colima": "06", "Chiapas": "07", "Chihuahua": "08", "CDMX Norte": "09", "CDMX Sur": "09", "CDMX Oriente": "09",
+    "CDMX Poniente": "09", "Oficinas Centrales": "09", "Durango": "10", "Guanajuato": "11", "Guerrero": "12",
+    "Hidalgo": "13", "Jalisco": "14", "Mexico": "15", "Michoacan": "16", "Morelos": "17", "Nayarit": "18",
+    "Nuevo Leon": "19", "Oaxaca": "20", "Puebla": "21", "Queretaro": "22", "Quintana Roo": "23",
+    "San Luis Potosi": "24", "Sinaloa": "25", "Sonora": "26", "Tabasco": "27", "Tamaulipas": "28", "Tlaxcala": "29",
+    "Veracruz": "30", "Yucatan": "31", "Zacatecas": "32",
+}
 
 
 # ------------------------------- Utilidades ------------------------------------
@@ -166,6 +222,115 @@ def aviso_datos_incompletos(anio):
         )
 
 
+# ------------------------------- Clima (Open-Meteo) e instalaciones (DENUE) ----
+@st.cache_data(ttl=3600, show_spinner=False)
+def _descargar_clima():
+    """Pronostico de 7 dias para todas las oficinas en UNA sola llamada a Open-Meteo (API gratuita, sin clave)."""
+    import requests
+
+    nombres = list(CIUDADES)
+    params = {
+        "latitude": ",".join(str(CIUDADES[n][1]) for n in nombres),
+        "longitude": ",".join(str(CIUDADES[n][2]) for n in nombres),
+        "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum",
+        "timezone": "America/Mexico_City",
+        "forecast_days": 7,
+    }
+    r = requests.get("https://api.open-meteo.com/v1/forecast", params=params, timeout=20)
+    r.raise_for_status()
+    datos = r.json()
+    if isinstance(datos, dict):
+        datos = [datos]
+    filas = []
+    for nombre, d in zip(nombres, datos):
+        dia = d["daily"]
+        for i, fecha in enumerate(dia["time"]):
+            filas.append(
+                {
+                    "oficina": nombre,
+                    "ciudad": CIUDADES[nombre][0],
+                    "fecha": pd.to_datetime(fecha),
+                    "tmax": dia["temperature_2m_max"][i],
+                    "tmin": dia["temperature_2m_min"][i],
+                    "p_lluvia": dia["precipitation_probability_max"][i] or 0,
+                    "lluvia_mm": dia["precipitation_sum"][i] or 0,
+                }
+            )
+    return pd.DataFrame(filas)
+
+
+def obtener_clima():
+    """Devuelve el pronostico o None si la API no responde (la app sigue funcionando)."""
+    try:
+        return _descargar_clima()
+    except Exception:
+        return None
+
+
+BUEN_DIA = "✅ Bueno para el aire libre"
+
+
+def estado_dia(f):
+    if f["tmax"] >= 35:
+        return "🌡️ Calor extremo"
+    if f["p_lluvia"] >= 60 or f["lluvia_mm"] >= 5:
+        return "🌧️ Lluvia probable"
+    if f["tmin"] <= 3:
+        return "🥶 Frío intenso"
+    return BUEN_DIA
+
+
+def resumen_clima(clima):
+    c = clima.copy()
+    c["estado"] = c.apply(estado_dia, axis=1)
+    r = (
+        c.groupby(["oficina", "ciudad"])
+        .agg(
+            buenos=("estado", lambda s: int((s == BUEN_DIA).sum())),
+            calor=("estado", lambda s: int((s == "🌡️ Calor extremo").sum())),
+            lluvia=("estado", lambda s: int((s == "🌧️ Lluvia probable").sum())),
+            tmax=("tmax", "max"),
+            tmin=("tmin", "min"),
+            p_lluvia=("p_lluvia", "max"),
+        )
+        .reset_index()
+    )
+    r["Recomendación"] = np.where(
+        r["buenos"] >= 5,
+        "✅ Semana buena para actividades al aire libre",
+        np.where(r["buenos"] >= 3, "🟡 Planear con cuidado: algunos días con mal clima", "🔴 Mejor en espacios techados"),
+    )
+    return r.rename(
+        columns={
+            "oficina": "Oficina", "ciudad": "Ciudad", "buenos": "Días buenos (de 7)", "tmax": "Máx. (°C)",
+            "tmin": "Mín. (°C)", "p_lluvia": "Prob. lluvia máx. (%)",
+        }
+    )
+
+
+@st.cache_data
+def cargar_instalaciones(version):
+    d = pd.read_csv(ARCHIVO_INSTALACIONES, dtype={"clave": str})
+    d["clave"] = d["clave"].str.zfill(2)
+    return d
+
+
+INST = cargar_instalaciones(ARCHIVO_INSTALACIONES.stat().st_mtime_ns) if ARCHIVO_INSTALACIONES.exists() else None
+
+
+def tabla_instalaciones(inst):
+    """Una fila por entidad: instalaciones por tipo, total y por cada 100 mil habitantes."""
+    base = inst.groupby(["clave", "entidad"]).agg(total=("total", "sum"), poblacion=("poblacion", "first")).reset_index()
+    clubes = inst[inst["clase"].astype(str).isin(["713941", "713942"])].groupby("clave")["total"].sum()
+    gimnasios = inst[inst["clase"].astype(str).isin(["713943", "713944"])].groupby("clave")["total"].sum()
+    publicas = inst[inst["clase"].astype(str).isin(["713942", "713944"])].groupby("clave")["total"].sum()
+    base["clubes"] = base["clave"].map(clubes).fillna(0)
+    base["gimnasios"] = base["clave"].map(gimnasios).fillna(0)
+    base["publicas"] = base["clave"].map(publicas).fillna(0)
+    base["por_100mil"] = np.where(base["poblacion"] > 0, base["total"] / base["poblacion"] * 100000, np.nan)
+    return base
+
+
 # ------------------------------- Encabezado ------------------------------------
 st.title("🏅 Coordinación del Deporte en el ISSSTE")
 st.write(
@@ -176,12 +341,14 @@ st.write(
 with st.expander("📖 ¿Cómo usar esta herramienta? (30 segundos)"):
     st.markdown(
         "1. **A la izquierda** elige la **oficina** y el **año** que quieres revisar.\n"
-        "2. **Arriba** hay 4 pestañas:\n"
+        "2. **Arriba** están las pestañas:\n"
         "   - 🗺️ **Resumen nacional:** todas las oficinas con un semáforo de prioridad.\n"
         "   - 🔍 **Revisar una oficina:** el diagnóstico de una oficina y recomendaciones de la IA.\n"
         "   - 📈 **Qué ha funcionado:** el historial; qué oficinas lo han hecho mejor.\n"
         "   - 🧪 **Real vs. simulado:** compara los datos reales con los que estima el modelo y prueba escenarios.\n"
-        "3. **Semáforo:** 🔴 reforzar · 🟡 monitorear · 🟢 impulsar la participación."
+        "   - 🌦️ **Clima de la semana:** el pronóstico de 7 días para programar actividades al aire libre.\n"
+        + ("   - 🏟️ **Instalaciones:** cuántos gimnasios y clubes deportivos hay en cada estado.\n" if INST is not None else "")
+        + "3. **Semáforo:** 🔴 reforzar · 🟡 monitorear · 🟢 impulsar la participación."
     )
     st.markdown(
         "**Palabras que se usan:** *demanda alta* = la oficina tiene más servicios deportivos que la oficina típica del país "
@@ -209,9 +376,15 @@ def valor_hist(anio, col):
         return 0
 
 
-tab_panel, tab_eval, tab_hist, tab_sim = st.tabs(
-    ["🗺️ Resumen nacional", "🔍 Revisar una oficina", "📈 Qué ha funcionado", "🧪 Real vs. simulado"]
-)
+_nombres_tabs = [
+    "🗺️ Resumen nacional", "🔍 Revisar una oficina", "📈 Qué ha funcionado", "🧪 Real vs. simulado", "🌦️ Clima de la semana",
+]
+if INST is not None:
+    _nombres_tabs.append("🏟️ Instalaciones")
+_tabs = st.tabs(_nombres_tabs)
+tab_panel, tab_eval, tab_hist, tab_sim, tab_clima = _tabs[:5]
+tab_inst = _tabs[5] if INST is not None else None
+prioridades = None  # se llena en el resumen nacional y se reutiliza en clima e instalaciones
 
 # =============================== RESUMEN NACIONAL ==============================
 with tab_panel:
@@ -226,6 +399,7 @@ with tab_panel:
         d["Este año"] = np.where(d["razon_real"] > 1, "⬆️ Arriba de la típica", "⬇️ Debajo de la típica")
         tabla = d[["oficina", "Prioridad", "p_alta", OBJETIVO, "razon_real", "Este año"]].sort_values("p_alta", ascending=False)
         tabla.columns = ["Oficina", "Prioridad", "Prob. demanda alta (%)", "Servicios deportivos", "Veces la oficina típica", "Este año"]
+        prioridades = tabla.copy()
         n_alta = int((tabla["Prob. demanda alta (%)"] >= 65).sum())
         n_baja = int((tabla["Prob. demanda alta (%)"] <= 35).sum())
         n_med = len(tabla) - n_alta - n_baja
@@ -287,12 +461,22 @@ with tab_panel:
             bajo = "; ".join(f"{f['Oficina']} ({100 - f['Prob. demanda alta (%)']:.0f} %)" for _, f in tabla.tail(5).iterrows())
             cuenta = H.groupby("oficina")["razon_real"].count()
             mejores = H.groupby("oficina")["razon_real"].mean()[cuenta >= 8].sort_values(ascending=False).head(3).index.tolist()
+            linea_clima = ""
+            clima_plan = obtener_clima()
+            if clima_plan is not None:
+                rc = resumen_clima(clima_plan)
+                calor = ", ".join(rc[rc["calor"] > 0]["Oficina"].tolist()[:6]) or "ninguna"
+                lluvia = ", ".join(rc[rc["lluvia"] > 0]["Oficina"].tolist()[:6]) or "ninguna"
+                linea_clima = (
+                    f"\n- Clima de los próximos 7 días: oficinas con calor extremo algún día: {calor}; "
+                    f"con lluvia probable algún día: {lluvia}."
+                )
             usuario = f"""Panorama de servicios deportivos del ISSSTE en {anio_ref} (modelo de Machine Learning):
 - Oficinas analizadas: {len(tabla)}; con demanda alta: {n_alta}.
 - Oficinas donde reforzar primero (probabilidad de demanda alta): {top}.
 - Oficinas donde impulsar la participación (el porcentaje es la probabilidad de que su demanda sea BAJA, es decir, que quede por debajo de la oficina típica del país; NO es probabilidad de aumento): {bajo}.
 - Oficinas con mejor desempeño histórico (referentes de buenas prácticas): {', '.join(mejores)}.
-- Servicios deportivos de la oficina típica del país: {mediana_ref:,.0f}.
+- Servicios deportivos de la oficina típica del país: {mediana_ref:,.0f}.{linea_clima}
 
 Redacta en Markdown, en máximo 320 palabras, un plan para quien coordina el deporte a nivel nacional:
 1. **Panorama:** qué muestra el mapa nacional.
@@ -444,6 +628,133 @@ with tab_sim:
         st.bar_chart(graf)
         st.caption("El modelo detecta **asociaciones**, no causas: úsalo para explorar, no para prometer resultados.")
 
+# =============================== CLIMA DE LA SEMANA ============================
+with tab_clima:
+    st.subheader("Clima de los próximos 7 días")
+    st.caption(
+        "Sirve para **programar actividades deportivas al aire libre**. Datos en vivo de Open-Meteo para la ciudad "
+        "principal de cada oficina; se actualizan cada hora."
+    )
+    clima = obtener_clima()
+    if clima is None:
+        st.warning(
+            "⚠️ No se pudo consultar el clima en este momento. Intenta de nuevo en unos minutos; el resto de la "
+            "herramienta sigue funcionando."
+        )
+    else:
+        rc = resumen_clima(clima)
+        w1, w2, w3 = st.columns(3)
+        w1.metric("✅ Oficinas con semana buena", int((rc["Días buenos (de 7)"] >= 5).sum()), help="5 o más días buenos para el aire libre.")
+        w2.metric("🌡️ Con calor extremo algún día", int((rc["calor"] > 0).sum()), help="Máxima de 35 °C o más.")
+        w3.metric("🌧️ Con lluvia probable algún día", int((rc["lluvia"] > 0).sum()), help="60 % o más de probabilidad de lluvia.")
+
+        if prioridades is not None:
+            rojas = prioridades[prioridades["Prob. demanda alta (%)"] >= 65]["Oficina"]
+            cruce = rc[rc["Oficina"].isin(rojas)].sort_values("Días buenos (de 7)", ascending=False)
+            st.markdown(f"**🔴 Oficinas que conviene reforzar ({anio_ref}) y qué tal estará el clima**")
+            if cruce.empty:
+                st.info("No hay oficinas con prioridad de refuerzo para el año elegido.")
+            else:
+                st.dataframe(
+                    cruce[["Oficina", "Ciudad", "Días buenos (de 7)", "Recomendación"]],
+                    hide_index=True,
+                    column_config={
+                        "Días buenos (de 7)": st.column_config.ProgressColumn("Días buenos (de 7)", format="%d", min_value=0, max_value=7)
+                    },
+                )
+
+        st.markdown("**Todas las oficinas**")
+        st.dataframe(
+            rc.drop(columns=["calor", "lluvia"]).sort_values("Días buenos (de 7)", ascending=False),
+            hide_index=True,
+            column_config={
+                "Días buenos (de 7)": st.column_config.ProgressColumn("Días buenos (de 7)", format="%d", min_value=0, max_value=7),
+                "Máx. (°C)": st.column_config.NumberColumn(format="%.0f"),
+                "Mín. (°C)": st.column_config.NumberColumn(format="%.0f"),
+                "Prob. lluvia máx. (%)": st.column_config.NumberColumn(format="%.0f"),
+            },
+        )
+
+        det = clima[clima["oficina"] == oficina].copy()
+        if not det.empty:
+            ciudad_det = det["ciudad"].iloc[0]
+            titulo_det = oficina if ciudad_det == oficina else f"{oficina} ({ciudad_det})"
+            dias_es = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]
+            det["día"] = det["fecha"].map(lambda f: f"{f:%m-%d} {dias_es[f.weekday()]}")  # mes-dia ordena bien
+            det = det.set_index("día")
+            st.markdown(f"**{titulo_det}: temperatura y lluvia por día**")
+            tcol, lcol = st.columns(2)
+            tcol.line_chart(det[["tmax", "tmin"]].rename(columns={"tmax": "Máxima (°C)", "tmin": "Mínima (°C)"}))
+            if det["p_lluvia"].max() <= 0:
+                lcol.success("☀️ Sin lluvia esperada en los próximos 7 días.")
+            else:
+                lcol.bar_chart(det["p_lluvia"].rename("Probabilidad de lluvia (%)"))
+        st.caption("Calor extremo: 35 °C o más · Lluvia probable: 60 % o más · Frío intenso: 3 °C o menos.")
+
+# =============================== INSTALACIONES DEPORTIVAS ======================
+if tab_inst is not None:
+    with tab_inst:
+        st.subheader("Instalaciones deportivas por estado")
+        fecha_inst = str(INST["fecha_consulta"].iloc[0]) if "fecha_consulta" in INST.columns else ""
+        st.caption(
+            "Gimnasios, centros de acondicionamiento físico y clubes deportivos, **públicos y privados**, según el directorio "
+            f"DENUE de INEGI (consulta del {fecha_inst}). No incluye parques ni canchas sin registro como negocio."
+        )
+        ti = tabla_instalaciones(INST)
+        mediana_100 = float(ti["por_100mil"].median())
+        i1, i2, i3 = st.columns(3)
+        i1.metric("Instalaciones en el país", f"{ti['total'].sum():,.0f}")
+        i2.metric("Por cada 100 mil habitantes (estado típico)", f"{mediana_100:,.0f}")
+        i3.metric("Públicas del total", f"{ti['publicas'].sum() / max(ti['total'].sum(), 1) * 100:.0f} %")
+
+        ent = CLAVE_ENTIDAD.get(oficina)
+        fila = ti[ti["clave"] == ent]
+        if not fila.empty:
+            f = fila.iloc[0]
+            lugar = int((ti["por_100mil"] > f["por_100mil"]).sum()) + 1
+            st.info(
+                f"**{oficina}** ({f['entidad']}): **{f['total']:,.0f}** instalaciones, **{f['por_100mil']:,.0f}** por cada 100 mil "
+                f"habitantes: lugar {lugar} de {len(ti)} entre los estados."
+            )
+
+        st.markdown("**Instalaciones por cada 100 mil habitantes, por estado**")
+        st.bar_chart(ti.set_index("entidad")["por_100mil"].sort_values(ascending=False).rename("Por 100 mil habitantes"))
+
+        if prioridades is not None:
+            rojas = prioridades[prioridades["Prob. demanda alta (%)"] >= 65][["Oficina"]].copy()
+            rojas["clave"] = rojas["Oficina"].map(CLAVE_ENTIDAD)
+            rojas = rojas.merge(ti[["clave", "entidad", "total", "por_100mil"]], on="clave", how="left")
+            pocas = rojas[rojas["por_100mil"] < mediana_100].sort_values("por_100mil")
+            st.markdown(f"**🔴 Con demanda alta en {anio_ref} y pocas instalaciones** (por debajo del estado típico)")
+            if pocas.empty:
+                st.success("Ninguna oficina con demanda alta tiene instalaciones por debajo del estado típico.")
+            else:
+                st.dataframe(
+                    pocas[["Oficina", "entidad", "total", "por_100mil"]].rename(
+                        columns={"entidad": "Estado", "total": "Instalaciones", "por_100mil": "Por 100 mil hab."}
+                    ),
+                    hide_index=True,
+                    column_config={
+                        "Instalaciones": st.column_config.NumberColumn(format="%d"),
+                        "Por 100 mil hab.": st.column_config.NumberColumn(format="%.0f"),
+                    },
+                )
+                st.caption("Son oficinas donde reforzar la oferta puede tener más efecto: mucha demanda y poca infraestructura.")
+
+        mostrar = ti.rename(
+            columns={"entidad": "Estado", "total": "Total", "clubes": "Clubes deportivos", "gimnasios": "Centros de acondicionamiento",
+                     "publicas": "Públicas", "poblacion": "Población", "por_100mil": "Por 100 mil hab."}
+        ).drop(columns=["clave"])
+        st.markdown("**Tabla completa**")
+        st.dataframe(
+            mostrar.sort_values("Por 100 mil hab.", ascending=False),
+            hide_index=True,
+            column_config={
+                "Población": st.column_config.NumberColumn(format="%d"),
+                "Por 100 mil hab.": st.column_config.NumberColumn(format="%.0f"),
+            },
+        )
+
 # =============================== INFORMACION TECNICA ===========================
 with st.expander("📋 Información técnica: datos, modelos y confiabilidad"):
     st.markdown(
@@ -460,4 +771,13 @@ with st.expander("📋 Información técnica: datos, modelos y confiabilidad"):
         "- Las estimaciones del resumen y del histórico son **fuera de muestra** (el modelo no vio ese dato al estimarlo).\n"
         "- Se omite *Issstehuixtla* de las vistas: es un centro recreativo con un dato aislado, no una oficina.\n"
         "- Es una herramienta de **apoyo a la decisión**: el modelo ve asociaciones, no causas."
+    )
+    st.markdown(
+        "- **Clima:** [Open-Meteo](https://open-meteo.com) (API gratuita), pronóstico de 7 días en la ciudad principal de cada "
+        "oficina; no entra al modelo, es una ayuda operativa para programar actividades al aire libre.\n"
+        + (
+            "- **Instalaciones:** directorio DENUE de INEGI (clases SCIAN 713941 a 713944) y población por estado de INEGI.\n"
+            if INST is not None
+            else ""
+        )
     )

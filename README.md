@@ -14,6 +14,8 @@ enfoque social (derechohabientes, pensionados y jubilados).
 | 🔍 **Revisar una oficina** | Diagnóstico de una oficina con solo 2 cifras editables, probabilidad (`predict_proba()`), qué hacer y recomendaciones de Groq. |
 | 📈 **Qué ha funcionado** | Oficinas con mejor desempeño, deporte para derechohabientes y para pensionados, y recuperación después de 2020. |
 | 🧪 **Real vs. simulado** | Series reales contra estimadas por el modelo (fuera de muestra) y simulador de escenarios. |
+| 🌦️ **Clima de la semana** | Pronóstico de 7 días por oficina (Open-Meteo, en vivo) para programar actividades al aire libre, cruzado con las oficinas que conviene reforzar. |
+| 🏟️ **Instalaciones** | Gimnasios y clubes deportivos por estado (DENUE de INEGI), por cada 100 mil habitantes, cruzados con la demanda. Aparece cuando existe `instalaciones_deportivas.csv`. |
 
 La interfaz usa lenguaje sencillo, pasos numerados, semáforos y ayudas contextuales.
 
@@ -48,6 +50,19 @@ La interfaz usa lenguaje sencillo, pasos numerados, semáforos y ayudas contextu
   (clasificador y regresor) y de `historico_issste_limpio.csv` (con estimaciones fuera de muestra).
 - `app.py`: dashboard en Streamlit (cuatro pestañas, `st.metric`, gráficas, `predict_proba()` y Groq).
 - `servicios_cult_soc_dep_rec_issste2025.csv`: dataset oficial.
+- `actualizar_instalaciones.py`: consulta la API del DENUE y genera `instalaciones_deportivas.csv` (ver abajo).
+
+## Datos externos
+- **Clima:** [Open-Meteo](https://open-meteo.com), API gratuita y sin clave. No entra al modelo: es una ayuda operativa.
+- **Instalaciones deportivas:** API del DENUE de INEGI (clases SCIAN 713941 a 713944) y población por estado del
+  indicador 1002000001 de INEGI. Requieren un **token gratuito de INEGI**
+  ([registro](https://www.inegi.org.mx/app/api/denue/tokenVerify/tokenverify.html)). El token **nunca se guarda en el
+  repositorio**: se usa una vez en la computadora local y solo se sube el archivo resultante.
+
+```powershell
+$env:INEGI_TOKEN = "tu_token"
+python actualizar_instalaciones.py
+```
 
 ## Uso local
 ```bash
