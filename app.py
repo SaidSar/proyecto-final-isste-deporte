@@ -30,19 +30,20 @@ ETIQUETAS = {
 
 
 @st.cache_resource
-def cargar_modelo():
+def cargar_modelo(version):
+    # "version" (fecha del archivo) hace que el cache se renueve cuando se actualiza el modelo
     return joblib.load(ARCHIVO_MODELO)
 
 
 @st.cache_data
-def cargar_historico():
+def cargar_historico(version):
     return pd.read_csv(ARCHIVO_HISTORICO)
 
 
-paquete = cargar_modelo()
+paquete = cargar_modelo(ARCHIVO_MODELO.stat().st_mtime_ns)
 # Issstehuixtla es un centro recreativo con un dato aislado (no una oficina de representacion): se omite de las vistas
 NO_OFICINAS = ["Issstehuixtla"]
-H = cargar_historico()
+H = cargar_historico(ARCHIVO_HISTORICO.stat().st_mtime_ns)
 H = H[~H["oficina"].isin(NO_OFICINAS)].copy()
 OFICINAS = [o for o in paquete["oficinas"] if o not in NO_OFICINAS]
 modelo = paquete["modelo"]
