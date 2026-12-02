@@ -263,7 +263,7 @@ with tab_panel:
             usuario = f"""Panorama de servicios deportivos del ISSSTE en {anio_ref} (modelo de Machine Learning):
 - Oficinas analizadas: {len(tabla)}; con demanda alta: {int((tabla['Prob. demanda alta (%)'] >= 50).sum())}.
 - Oficinas donde reforzar primero (prob. de demanda alta): {top}.
-- Oficinas donde impulsar la participación (prob. de demanda baja): {bajo}.
+- Oficinas donde impulsar la participación (el porcentaje es la probabilidad de que su demanda sea BAJA, es decir, que quede por debajo de la mediana nacional; NO es probabilidad de aumento): {bajo}.
 - Oficinas con mejor desempeño histórico (referentes de buenas prácticas): {', '.join(mejores)}.
 - Mediana nacional de servicios deportivos por oficina: {mediana_ref:,.0f}.
 
