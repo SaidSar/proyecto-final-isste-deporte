@@ -145,6 +145,16 @@ r2_volumen = r2_score(y_reg, pred_reg)
 mae_razon = mean_absolute_error(np.expm1(y_reg), np.expm1(pred_reg))
 print(f"   Modelo de volumen (Ridge): R2={r2_volumen:.2f} | error medio = {mae_razon:.2f} veces la mediana nacional")
 
+# Comparacion honesta: ¿el modelo mejora a la regla simple "igual que el anio anterior"?
+_t = pd.DataFrame({"oficina": df["oficina"].values, "anio": df["anio"].values, "alta": y.values, "p": proba_oof})
+_prev = _t[["oficina", "anio", "alta"]].copy()
+_prev["anio"] += 1
+_comp = _t.merge(_prev.rename(columns={"alta": "alta_prev"}), on=["oficina", "anio"], how="inner")
+precision_regla_simple = float((_comp["alta_prev"] == _comp["alta"]).mean())
+precision_modelo_comparable = float(((_comp["p"] >= 0.5).astype(int) == _comp["alta"]).mean())
+print(f"   Regla simple 'igual que el anio anterior': {precision_regla_simple * 100:.1f}% vs modelo {precision_modelo_comparable * 100:.1f}% "
+      f"({len(_comp)} filas comparables)")
+
 if cv.mean() < UMBRAL_PRECISION:
     sys.exit("La precision promedio es menor a 80%. No se exporta el modelo.")
 
@@ -177,6 +187,8 @@ paquete = {
         "precision_split": float(precision_split),
         "precision_cv": float(cv.mean()),
         "precision_fuera_de_muestra": float(precision_oof),
+        "precision_regla_simple": precision_regla_simple,
+        "precision_modelo_comparable": precision_modelo_comparable,
         "r2_volumen": float(r2_volumen),
         "mae_razon": float(mae_razon),
         "filas": int(len(df)),

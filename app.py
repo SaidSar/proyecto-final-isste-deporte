@@ -127,7 +127,7 @@ def construir_entrada(oficina, anio_ref, fomento, dep_anterior):
 
 
 def estimar(oficina, anio_ref, fomento, dep_anterior):
-    """Devuelve (probabilidad de demanda ALTA en %, servicios deportivos estimados)."""
+    """Devuelve (probabilidad de actividad ALTA en %, servicios deportivos estimados)."""
     entrada = construir_entrada(oficina, anio_ref, fomento, dep_anterior)
     p_alta = float(modelo.predict_proba(entrada)[0][list(modelo.classes_).index(1)]) * 100
     razon = float(np.expm1(regresor.predict(entrada)[0]))
@@ -162,9 +162,11 @@ def consulta_groq(api_key, sistema, usuario, max_tokens=1200):
 
 
 SISTEMA_GROQ = (
-    "Eres un asesor experto en planeación y coordinación de servicios deportivos e instalaciones deportivas del ISSSTE "
-    "(México). Escribes en español, claro y concreto, para la persona encargada de coordinar el deporte, pensando en "
-    "derechohabientes, pensionados y jubilados."
+    "Eres un asesor experto en planeación de servicios deportivos e instalaciones deportivas del ISSSTE (México). "
+    "Escribes en español, claro y concreto, para la persona que coordina el deporte, pensando en derechohabientes, "
+    "pensionados y jubilados. Presentas todo como IDEAS PARA DISCUTIR, no como decisiones. No inventes nombres de "
+    "direcciones, áreas, programas ni siglas del ISSSTE: usa cargos genéricos como 'coordinación deportiva de la oficina' "
+    "o 'responsable de instalaciones'. No inventes cifras que no se te dieron."
 )
 
 
@@ -188,12 +190,36 @@ def mostrar_groq(generar):
 
 
 def semaforo(p_alta):
-    """(emoji, titulo corto, que hacer) segun la probabilidad de demanda alta."""
+    """(emoji, titulo corto, que mirar) segun la probabilidad de actividad alta. Mide actividad, no necesidad."""
     if p_alta >= 65:
-        return "🔴", "Reforzar", "Es probable que la demanda sea alta: conviene reforzar horarios, instalaciones y personal."
+        return (
+            "🔴", "Actividad alta",
+            "Es probable que la oficina dé más servicios que la típica: conviene revisar si las instalaciones y el personal "
+            "alcanzan, y aprender de lo que le funciona.",
+        )
     if p_alta <= 35:
-        return "🟢", "Impulsar participación", "Es probable que la demanda sea baja: conviene promover actividades y revisar por qué participan menos."
-    return "🟡", "Monitorear", "El caso no es claro: conviene dar seguimiento antes de mover recursos."
+        return (
+            "🔵", "Actividad baja",
+            "Es probable que dé menos servicios que la típica: conviene investigar la causa (poca oferta, poca difusión o "
+            "pocos usuarios) antes de decidir, y promover la participación.",
+        )
+    return "🟡", "Seguimiento", "La señal no es clara: conviene dar seguimiento antes de mover recursos."
+
+
+def aviso_fila(p_alta, razon_real, alta_pc):
+    """Texto de aviso cuando el semaforo no coincide con el dato real del anio o con la lectura por habitante."""
+    avisos = []
+    if razon_real is not None and not pd.isna(razon_real):
+        if p_alta >= 65 and razon_real < 1:
+            avisos.append("historial alto, pero este año quedó por debajo de la típica")
+        if p_alta <= 35 and razon_real > 1:
+            avisos.append("historial bajo, pero este año quedó por encima de la típica")
+    if alta_pc is not None and not pd.isna(alta_pc):
+        if p_alta >= 65 and not bool(alta_pc):
+            avisos.append("alta en cifras, pero baja por habitante")
+        if p_alta <= 35 and bool(alta_pc):
+            avisos.append("baja en cifras, pero alta por habitante")
+    return ("⚠️ " + "; ".join(avisos).capitalize()) if avisos else ""
 
 
 def confianza(p_alta):
@@ -318,6 +344,43 @@ def cargar_instalaciones(version):
 INST = cargar_instalaciones(ARCHIVO_INSTALACIONES.stat().st_mtime_ns) if ARCHIVO_INSTALACIONES.exists() else None
 
 
+# Poblacion por estado (INEGI): serie completa si existe poblacion_estados.csv; si no, la de 2025 como aproximacion
+ARCHIVO_POBLACION = CARPETA / "poblacion_estados.csv"  # lo genera actualizar_poblacion.py (token de INEGI)
+
+
+@st.cache_data
+def cargar_poblacion(version):
+    d = pd.read_csv(ARCHIVO_POBLACION, dtype={"clave": str})
+    d["clave"] = d["clave"].str.zfill(2)
+    return d
+
+
+POBLACION, POB_APROX = None, False
+if ARCHIVO_POBLACION.exists():
+    POBLACION = cargar_poblacion(ARCHIVO_POBLACION.stat().st_mtime_ns)
+elif INST is not None:
+    _pob25 = INST.groupby("clave")["poblacion"].first().reset_index()
+    POBLACION = pd.concat([_pob25.assign(anio=a) for a in range(2013, 2026)], ignore_index=True)
+    POB_APROX = True  # se usa la poblacion de 2025 para todos los anios
+
+
+def tabla_por_habitante():
+    """Servicios deportivos por cada 100 mil habitantes, por estado y año (las 4 zonas de la CDMX y Oficinas Centrales se suman)."""
+    if POBLACION is None:
+        return None
+    h = H.copy()
+    h["clave"] = h["oficina"].map(CLAVE_ENTIDAD)
+    est = h.groupby(["clave", "anio"])[OBJETIVO].sum().reset_index().rename(columns={OBJETIVO: "servicios_estado"})
+    est = est.merge(POBLACION[["clave", "anio", "poblacion"]], on=["clave", "anio"], how="left").dropna(subset=["poblacion"])
+    est["por_100mil"] = est["servicios_estado"] / est["poblacion"] * 100000
+    est["mediana_pc"] = est.groupby("anio")["por_100mil"].transform("median")
+    est["alta_pc"] = est["por_100mil"] > est["mediana_pc"]
+    return est
+
+
+PC = tabla_por_habitante()
+
+
 def tabla_instalaciones(inst):
     """Una fila por entidad: instalaciones por tipo, total y por cada 100 mil habitantes."""
     base = inst.groupby(["clave", "entidad"]).agg(total=("total", "sum"), poblacion=("poblacion", "first")).reset_index()
@@ -334,25 +397,31 @@ def tabla_instalaciones(inst):
 # ------------------------------- Encabezado ------------------------------------
 st.title("🏅 Coordinación del Deporte en el ISSSTE")
 st.write(
-    "Una herramienta para **la persona encargada de administrar y coordinar el deporte**: muestra cómo está cada oficina, "
-    "avisa **dónde conviene reforzar o impulsar la participación** y sugiere qué hacer."
+    "Una herramienta de **apoyo a la decisión** para quien coordina el deporte: muestra cómo está cada oficina, señala "
+    "**dónde conviene mirar primero** (revisar si alcanzan los recursos o investigar y promover la participación) y "
+    "propone **ideas para discutir**. No sustituye el criterio de quien coordina."
 )
 
 with st.expander("📖 ¿Cómo usar esta herramienta? (30 segundos)"):
     st.markdown(
         "1. **A la izquierda** elige la **oficina** y el **año** que quieres revisar.\n"
         "2. **Arriba** están las pestañas:\n"
-        "   - 🗺️ **Resumen nacional:** todas las oficinas con un semáforo de prioridad.\n"
+        "   - 🗺️ **Resumen nacional:** todas las oficinas con un semáforo de actividad y avisos ⚠️ cuando las señales se contradicen.\n"
         "   - 🔍 **Revisar una oficina:** el diagnóstico de una oficina y recomendaciones de la IA.\n"
         "   - 📈 **Qué ha funcionado:** el historial; qué oficinas lo han hecho mejor.\n"
         "   - 🧪 **Real vs. simulado:** compara los datos reales con los que estima el modelo y prueba escenarios.\n"
         "   - 🌦️ **Clima de la semana:** el pronóstico de 7 días para programar actividades al aire libre.\n"
         + ("   - 🏟️ **Instalaciones:** cuántos gimnasios y clubes deportivos hay en cada estado.\n" if INST is not None else "")
-        + "3. **Semáforo:** 🔴 reforzar · 🟡 monitorear · 🟢 impulsar la participación."
+        + "3. **Semáforo:** 🔴 actividad alta (revisar si los recursos alcanzan) · 🟡 seguimiento · 🔵 actividad baja "
+        "(investigar la causa y promover la participación).\n"
+        "4. **⚠️ Aviso:** significa que el semáforo no coincide con el dato real del año o con la lectura por habitante; "
+        "revísala antes de decidir."
     )
     st.markdown(
-        "**Palabras que se usan:** *demanda alta* = la oficina tiene más servicios deportivos que la oficina típica del país "
-        "(la que queda a la mitad al ordenarlas); *simulado* = lo que el modelo estima para un dato sin haberlo visto."
+        "**Palabras que se usan:** *actividad alta* = la oficina da más servicios deportivos que la oficina típica del país "
+        "(la que queda a la mitad al ordenarlas); no mide por sí sola cuánta gente necesita o quiere hacer deporte. "
+        "*Por habitante* = servicios por cada 100 mil habitantes del estado. *Simulado* = lo que el modelo estima para un "
+        "dato sin haberlo visto."
     )
 
 st.sidebar.header("1️⃣ Elige la oficina")
@@ -395,57 +464,81 @@ with tab_panel:
         st.info("No hay datos para el año seleccionado.")
     else:
         d["p_alta"] = d["prob_alta_oof"] * 100
-        d["Prioridad"] = d["p_alta"].map(lambda p: f"{semaforo(p)[0]} {semaforo(p)[1]}")
-        d["Este año"] = np.where(d["razon_real"] > 1, "⬆️ Arriba de la típica", "⬇️ Debajo de la típica")
-        tabla = d[["oficina", "Prioridad", "p_alta", OBJETIVO, "razon_real", "Este año"]].sort_values("p_alta", ascending=False)
-        tabla.columns = ["Oficina", "Prioridad", "Prob. demanda alta (%)", "Servicios deportivos", "Veces la oficina típica", "Este año"]
+        d["Actividad esperada"] = d["p_alta"].map(lambda p: f"{semaforo(p)[0]} {semaforo(p)[1]}")
+        d["clave"] = d["oficina"].map(CLAVE_ENTIDAD)
+        if PC is not None:
+            d = d.merge(PC[PC["anio"] == anio_ref][["clave", "por_100mil", "alta_pc"]], on="clave", how="left")
+        else:
+            d["por_100mil"], d["alta_pc"] = np.nan, np.nan
+        d["Aviso"] = d.apply(lambda f: aviso_fila(f["p_alta"], f["razon_real"], f["alta_pc"]), axis=1)
+        columnas = ["oficina", "Actividad esperada", "p_alta", OBJETIVO, "razon_real"]
+        nombres_col = ["Oficina", "Actividad esperada", "Prob. actividad alta (%)", "Servicios deportivos", "Veces la oficina típica"]
+        if PC is not None:
+            columnas.append("por_100mil")
+            nombres_col.append("Por 100 mil hab. (estado)")
+        columnas.append("Aviso")
+        nombres_col.append("Aviso")
+        tabla = d[columnas].sort_values("p_alta", ascending=False)
+        tabla.columns = nombres_col
         prioridades = tabla.copy()
-        n_alta = int((tabla["Prob. demanda alta (%)"] >= 65).sum())
-        n_baja = int((tabla["Prob. demanda alta (%)"] <= 35).sum())
+        n_alta = int((tabla["Prob. actividad alta (%)"] >= 65).sum())
+        n_baja = int((tabla["Prob. actividad alta (%)"] <= 35).sum())
         n_med = len(tabla) - n_alta - n_baja
+        n_aviso = int((tabla["Aviso"] != "").sum())
 
-        st.success(
-            f"**En {anio_ref}, {n_alta} de {len(tabla)} oficinas tienen demanda alta** y conviene reforzarlas; "
-            f"{n_baja} tienen demanda baja y conviene impulsar la participación; {n_med} requieren seguimiento."
+        st.info(
+            f"**En {anio_ref}, el modelo espera actividad alta en {n_alta} de {len(tabla)} oficinas** (conviene revisar si los "
+            f"recursos alcanzan), **actividad baja en {n_baja}** (conviene investigar la causa y promover la participación) y "
+            f"señales poco claras en {n_med}. Es una guía para decidir dónde mirar primero, no una orden."
         )
+        if n_aviso:
+            st.warning(
+                f"⚠️ En **{n_aviso} de {len(tabla)} oficinas** el semáforo no coincide con el dato real del año o con la "
+                "lectura por habitante (columna *Aviso*). Revisa esas oficinas antes de decidir."
+            )
         m1, m2, m3, m4 = st.columns(4)
-        m1.metric("🔴 Reforzar", n_alta)
-        m2.metric("🟡 Monitorear", n_med)
-        m3.metric("🟢 Impulsar participación", n_baja)
+        m1.metric("🔴 Actividad alta", n_alta)
+        m2.metric("🟡 Seguimiento", n_med)
+        m3.metric("🔵 Actividad baja", n_baja)
         m4.metric("Servicios deportivos (total)", f"{tabla['Servicios deportivos'].sum():,.0f}")
 
         cizq, cder = st.columns(2)
         with cizq:
             with st.container(border=True):
-                st.markdown("**🔴 Reforzar primero**")
+                st.markdown("**🔴 Mayor actividad esperada** (revisar si los recursos alcanzan)")
                 for _, f in tabla.head(5).iterrows():
-                    st.write(f"- **{f['Oficina']}** · {de_cada_10(f['Prob. demanda alta (%)'])} apuntan a demanda alta")
+                    marca = " ⚠️" if f["Aviso"] else ""
+                    st.write(f"- **{f['Oficina']}**{marca} · {de_cada_10(f['Prob. actividad alta (%)'])} apuntan a actividad alta")
         with cder:
             with st.container(border=True):
-                st.markdown("**🟢 Impulsar participación**")
+                st.markdown("**🔵 Menor actividad esperada** (investigar la causa y promover)")
                 for _, f in tabla.tail(5).iloc[::-1].iterrows():
-                    st.write(f"- **{f['Oficina']}** · {de_cada_10(100 - f['Prob. demanda alta (%)'])} apuntan a demanda baja")
+                    marca = " ⚠️" if f["Aviso"] else ""
+                    st.write(f"- **{f['Oficina']}**{marca} · {de_cada_10(100 - f['Prob. actividad alta (%)'])} apuntan a actividad baja")
 
-        st.markdown("**Probabilidad de demanda alta por oficina**")
-        st.bar_chart(tabla.set_index("Oficina")["Prob. demanda alta (%)"])
-        st.caption("Barras altas = más probable que la oficina necesite reforzarse.")
+        st.markdown("**Probabilidad de actividad alta por oficina**")
+        st.bar_chart(tabla.set_index("Oficina")["Prob. actividad alta (%)"])
+        st.caption("Barras altas = es más probable que la oficina dé más servicios deportivos que la típica.")
         st.markdown("**Tabla completa**")
-        st.dataframe(
-            tabla,
-            hide_index=True,
-            column_config={
-                "Prob. demanda alta (%)": st.column_config.ProgressColumn(
-                    "Prob. demanda alta (%)", format="%.0f%%", min_value=0, max_value=100
-                ),
-                "Servicios deportivos": st.column_config.NumberColumn(format="%d"),
-                "Veces la oficina típica": st.column_config.NumberColumn(
-                    format="%.1f", help="2.0 significa que tiene el doble de servicios deportivos que la oficina típica."
-                ),
-            },
-        )
+        config_tabla = {
+            "Prob. actividad alta (%)": st.column_config.ProgressColumn(
+                "Prob. actividad alta (%)", format="%.0f%%", min_value=0, max_value=100
+            ),
+            "Servicios deportivos": st.column_config.NumberColumn(format="%d"),
+            "Veces la oficina típica": st.column_config.NumberColumn(
+                format="%.1f", help="2.0 significa que tiene el doble de servicios deportivos que la oficina típica."
+            ),
+        }
+        if PC is not None:
+            config_tabla["Por 100 mil hab. (estado)"] = st.column_config.NumberColumn(
+                format="%.0f",
+                help="Servicios deportivos por cada 100 mil habitantes del estado. Las 4 zonas de la CDMX y Oficinas Centrales comparten el dato del estado.",
+            )
+        st.dataframe(tabla, hide_index=True, column_config=config_tabla)
         st.caption(
-            "La **prioridad** combina el historial de cada oficina con sus cifras, por eso puede diferir de la columna "
-            "**Este año** (lo que realmente pasó ese año frente a la oficina típica)."
+            "La **actividad esperada** se apoya mucho en el historial de cada oficina; por eso puede no coincidir con lo que "
+            "pasó este año (*Veces la oficina típica*) ni con la lectura por habitante. Cuando no coinciden aparece un ⚠️."
+            + (" La población por estado es la de 2025 usada como aproximación para todos los años." if POB_APROX else "")
         )
         st.download_button(
             "⬇️ Descargar este resumen (CSV)",
@@ -455,10 +548,11 @@ with tab_panel:
         )
 
         st.markdown("### 🤖 Plan de coordinación nacional")
-        st.caption("La IA redacta un plan con prioridades, responsables y plazos a partir de este resumen.")
+        st.caption("La IA redacta **ideas para discutir** (prioridades, responsables genéricos y plazos) a partir de este resumen.")
         if st.button("Generar plan de coordinación nacional", key="plan_nacional"):
-            top = "; ".join(f"{f['Oficina']} ({f['Prob. demanda alta (%)']:.0f} %)" for _, f in tabla.head(5).iterrows())
-            bajo = "; ".join(f"{f['Oficina']} ({100 - f['Prob. demanda alta (%)']:.0f} %)" for _, f in tabla.tail(5).iterrows())
+            top = "; ".join(f"{f['Oficina']} ({f['Prob. actividad alta (%)']:.0f} %)" for _, f in tabla.head(5).iterrows())
+            bajo = "; ".join(f"{f['Oficina']} ({100 - f['Prob. actividad alta (%)']:.0f} %)" for _, f in tabla.tail(5).iterrows())
+            con_aviso = ", ".join(tabla[tabla["Aviso"] != ""]["Oficina"].tolist()[:10]) or "ninguna"
             cuenta = H.groupby("oficina")["razon_real"].count()
             mejores = H.groupby("oficina")["razon_real"].mean()[cuenta >= 8].sort_values(ascending=False).head(3).index.tolist()
             linea_clima = ""
@@ -475,28 +569,31 @@ with tab_panel:
             if INST is not None:
                 ti_plan = tabla_instalaciones(INST)
                 bajo_plan = float(ti_plan["por_100mil"].quantile(0.25))
-                rojas_plan = tabla[tabla["Prob. demanda alta (%)"] >= 65][["Oficina"]].copy()
+                rojas_plan = tabla[tabla["Prob. actividad alta (%)"] >= 65][["Oficina"]].copy()
                 rojas_plan["clave"] = rojas_plan["Oficina"].map(CLAVE_ENTIDAD)
                 rojas_plan = rojas_plan.merge(ti_plan[["clave", "por_100mil"]], on="clave", how="left")
                 pocas_plan = rojas_plan[rojas_plan["por_100mil"] <= bajo_plan]["Oficina"].tolist()
                 linea_inst = (
-                    f"\n- Oficinas con demanda alta que están entre el 25 % de estados con menos instalaciones deportivas por "
+                    f"\n- Oficinas con actividad alta que están entre el 25 % de estados con menos instalaciones deportivas por "
                     f"habitante ({bajo_plan:.0f} o menos por cada 100 mil habitantes, según el directorio DENUE de INEGI): "
                     f"{', '.join(pocas_plan[:8]) or 'ninguna'}."
                 )
-            usuario = f"""Panorama de servicios deportivos del ISSSTE en {anio_ref} (modelo de Machine Learning):
-- Oficinas analizadas: {len(tabla)}; con demanda alta: {n_alta}.
-- Oficinas donde reforzar primero (probabilidad de demanda alta): {top}.
-- Oficinas donde impulsar la participación (el porcentaje es la probabilidad de que su demanda sea BAJA, es decir, que quede por debajo de la oficina típica del país; NO es probabilidad de aumento): {bajo}.
+            usuario = f"""Panorama de servicios deportivos del ISSSTE en {anio_ref}, según un modelo de Machine Learning.
+IMPORTANTE: el modelo mide ACTIVIDAD (cuántos servicios deportivos da cada oficina frente a la oficina típica del país), no la necesidad ni la demanda real de la gente. Depende mucho del historial de cada oficina, así que sus señales son orientativas.
+- Oficinas analizadas: {len(tabla)}; con actividad alta esperada: {n_alta}; con actividad baja esperada: {n_baja}.
+- Oficinas con mayor actividad esperada (probabilidad de actividad alta): {top}.
+- Oficinas con menor actividad esperada (el porcentaje es la probabilidad de actividad BAJA, es decir, que quede por debajo de la oficina típica; NO es probabilidad de aumento): {bajo}.
+- Oficinas cuya señal se contradice con el dato real del año o con la lectura por habitante (tratar con cautela): {con_aviso}.
 - Oficinas con mejor desempeño histórico (referentes de buenas prácticas): {', '.join(mejores)}.
 - Servicios deportivos de la oficina típica del país: {mediana_ref:,.0f}.{linea_clima}{linea_inst}
 
-Redacta en Markdown, en máximo 320 palabras, un plan para quien coordina el deporte a nivel nacional:
-1. **Panorama:** qué muestra el mapa nacional.
-2. **Prioridades de refuerzo:** 3 acciones con responsable y plazo (por ejemplo instalaciones, horarios, entrenadores).
-3. **Coordinación entre oficinas:** cómo compartir buenas prácticas de las oficinas referentes hacia las de demanda baja.
+Redacta en Markdown, en máximo 320 palabras, IDEAS PARA DISCUTIR para quien coordina el deporte a nivel nacional:
+1. **Panorama:** qué muestra el mapa nacional y qué tan firmes son las señales.
+2. **Dónde mirar primero:** 3 ideas con responsable genérico y plazo (por ejemplo revisar instalaciones, horarios, entrenadores o difusión).
+3. **Coordinación entre oficinas:** cómo compartir buenas prácticas de las oficinas referentes hacia las de menor actividad.
 4. **Indicadores de seguimiento:** 2 métricas.
-5. **Impacto social esperado** en derechohabientes, pensionados y jubilados."""
+5. **Impacto social esperado** en derechohabientes, pensionados y jubilados.
+Recuerda: no inventes nombres de direcciones ni siglas del ISSSTE."""
             mostrar_groq(lambda k: consulta_groq(k, SISTEMA_GROQ, usuario, 1500))
 
 # =============================== REVISAR UNA OFICINA ===========================
@@ -535,28 +632,53 @@ with tab_eval:
         alta = p_alta >= 50
         emo, corto, accion = semaforo(p_alta)
         prob_mostrada = p_alta if alta else 100 - p_alta
+        razon_real = (real / mediana_ref) if real and mediana_ref else None
+        fila_pc = None
+        if PC is not None:
+            _f = PC[(PC["clave"] == CLAVE_ENTIDAD.get(oficina)) & (PC["anio"] == anio_ref)]
+            fila_pc = _f.iloc[0] if not _f.empty else None
+        alta_pc = None if fila_pc is None else bool(fila_pc["alta_pc"])
+        aviso = aviso_fila(p_alta, razon_real, alta_pc)
         with st.container(border=True):
             if alta:
-                st.warning(f"{emo} **Demanda ALTA** de servicios deportivos — {de_cada_10(prob_mostrada)} ({prob_mostrada:.0f} %)")
+                st.warning(f"{emo} **Actividad ALTA** esperada — {de_cada_10(prob_mostrada)} ({prob_mostrada:.0f} %)")
             else:
-                st.success(f"{emo} **Demanda BAJA** de servicios deportivos — {de_cada_10(prob_mostrada)} ({prob_mostrada:.0f} %)")
-            st.write(f"**Qué hacer:** {accion}")
-            st.caption(f"Confianza del modelo: {confianza(p_alta)}.")
-            st.progress(min(max(p_alta / 100, 0.0), 1.0), text="Probabilidad de demanda alta")
+                st.info(f"{emo} **Actividad BAJA** esperada — {de_cada_10(prob_mostrada)} ({prob_mostrada:.0f} %)")
+            st.write(f"**Qué mirar:** {accion}")
+            st.caption(
+                f"Confianza del modelo: {confianza(p_alta)}. Mide actividad (cuántos servicios da la oficina), no cuánta gente "
+                "necesita o quiere hacer deporte."
+            )
+            st.progress(min(max(p_alta / 100, 0.0), 1.0), text="Probabilidad de actividad alta")
+            if fila_pc is not None:
+                st.write(
+                    f"**Por habitante:** {fila_pc['por_100mil']:,.0f} servicios por cada 100 mil habitantes del estado "
+                    f"(mediana de los estados: {fila_pc['mediana_pc']:,.0f}), {'por encima' if alta_pc else 'por debajo'} de la mediana."
+                )
+            if aviso:
+                st.warning(aviso + ". Revisa estos datos antes de decidir.")
 
-        st.markdown("### 🤖 Recomendaciones de la IA")
-        usuario = f"""Un modelo de Machine Learning evaluó la oficina de representación **{oficina}** del ISSSTE
-con cifras de referencia del año {anio_ref}:
+        st.markdown("### 🤖 Ideas de la IA para discutir")
+        linea_pc = (
+            f"\n- Por habitante: {fila_pc['por_100mil']:,.0f} servicios por cada 100 mil habitantes del estado "
+            f"(mediana de los estados {fila_pc['mediana_pc']:,.0f})."
+            if fila_pc is not None
+            else ""
+        )
+        linea_aviso = f"\n- Aviso: {aviso.replace('⚠️ ', '')}." if aviso else ""
+        usuario = f"""Un modelo de Machine Learning evaluó la oficina de representación **{oficina}** del ISSSTE con cifras del año {anio_ref}.
+IMPORTANTE: el modelo mide ACTIVIDAD (cuántos servicios deportivos da la oficina frente a la oficina típica), no la necesidad ni la demanda real. Depende mucho del historial, así que es una señal orientativa.
 - Servicios deportivos a derechohabientes el año anterior: {dep_anterior:,.0f}
 - Actividades de fomento deportivo para pensionados y jubilados: {fomento:,.0f}
 - Servicios deportivos de la oficina típica del país ese año: {mediana_ref:,.0f}
-- Diagnóstico del modelo: demanda de servicios deportivos {'ALTA' if alta else 'BAJA'} (probabilidad {prob_mostrada:.0f} %)
+- Señal del modelo: actividad {'ALTA' if alta else 'BAJA'} esperada (probabilidad {prob_mostrada:.0f} %).{linea_pc}{linea_aviso}
 
-Redacta en Markdown, en máximo 280 palabras, para la persona que coordina el deporte:
-1. **Diagnóstico:** qué significa este resultado para la oficina.
-2. **Plan de acción (3 acciones):** concretas y aplicables (horarios, instalaciones deportivas, entrenadores, actividades).
+Redacta en Markdown, en máximo 280 palabras, IDEAS PARA DISCUTIR para la persona que coordina el deporte:
+1. **Qué significa la señal:** y qué tan firme es (menciona el aviso si existe).
+2. **Tres ideas de acción:** concretas (horarios, instalaciones deportivas, entrenadores, difusión), con responsable genérico.
 3. **Impacto social esperado:** a quiénes beneficia (derechohabientes, pensionados y jubilados) y cómo.
-4. **Indicador de seguimiento:** una métrica para medir si el plan funciona."""
+4. **Indicador de seguimiento:** una métrica para medir si funciona.
+Recuerda: no inventes nombres de direcciones ni siglas del ISSSTE."""
         mostrar_groq(lambda k: consulta_groq(k, SISTEMA_GROQ, usuario))
 
 # =============================== QUE HA FUNCIONADO =============================
@@ -604,10 +726,19 @@ with tab_sim:
         "**Real** = el dato oficial. **Simulado** = lo que el modelo estima para ese mismo dato sin haberlo visto. "
         "Si las dos líneas se parecen, el modelo entiende bien a la oficina."
     )
-    s1, s2, s3 = st.columns(3)
-    s1.metric("Acierto alta/baja", f"{MET['precision_fuera_de_muestra'] * 100:.0f} %", help="De cada 100 oficinas-año, en cuántas acierta si la demanda es alta o baja.")
-    s2.metric("Qué tanto explica el volumen", f"{MET['r2_volumen'] * 100:.0f} %", help="R² del modelo de volumen.")
-    s3.metric("Error típico", f"{MET['mae_razon']:.1f} veces la oficina típica", help="Cuánto se equivoca en promedio al estimar el volumen.")
+    s1, s2, s3, s4 = st.columns(4)
+    s1.metric("Acierto alta/baja", f"{MET['precision_fuera_de_muestra'] * 100:.0f} %", help="De cada 100 oficinas-año, en cuántas acierta si la actividad es alta o baja.")
+    s2.metric(
+        "Regla simple: «igual que el año anterior»",
+        f"{MET['precision_regla_simple'] * 100:.0f} %",
+        help="Qué tanto acierta una regla sin modelo: suponer que la oficina queda del mismo lado que el año anterior.",
+    )
+    s3.metric("Qué tanto explica el volumen", f"{MET['r2_volumen'] * 100:.0f} %", help="R² del modelo de volumen.")
+    s4.metric("Error típico", f"{MET['mae_razon']:.1f} veces la oficina típica", help="Cuánto se equivoca en promedio al estimar el volumen.")
+    st.caption(
+        f"El modelo mejora a la regla simple solo en **{(MET['precision_modelo_comparable'] - MET['precision_regla_simple']) * 100:.1f} "
+        "puntos**: gran parte de lo que «sabe» es el historial de cada oficina."
+    )
 
     st.markdown(f"**{oficina}: real vs. simulado por año** (1.0 = la oficina típica)")
     comp = hist_of[["razon_real", "razon_sim"]].rename(columns={"razon_real": "Real", "razon_sim": "Simulado"})
@@ -636,7 +767,7 @@ with tab_sim:
         r1.metric("Servicios deportivos reales", f"{real:,.0f}")
         r2.metric("Estimado (sin cambios)", f"{s_base:,.0f}")
         r3.metric("Estimado (con tus cambios)", f"{s_esc:,.0f}", f"{s_esc - s_base:+,.0f}")
-        r4.metric("Prob. demanda alta", f"{p_esc:.0f} %", f"{p_esc - p_base:+.1f} puntos")
+        r4.metric("Prob. actividad alta", f"{p_esc:.0f} %", f"{p_esc - p_base:+.1f} puntos")
         graf = pd.DataFrame({"Servicios deportivos": [real, s_base, s_esc]}, index=["Real", "Estimado sin cambios", "Estimado con cambios"])
         st.bar_chart(graf)
         st.caption("El modelo detecta **asociaciones**, no causas: úsalo para explorar, no para prometer resultados.")
@@ -662,11 +793,11 @@ with tab_clima:
         w3.metric("🌧️ Con lluvia probable algún día", int((rc["lluvia"] > 0).sum()), help="60 % o más de probabilidad de lluvia.")
 
         if prioridades is not None:
-            rojas = prioridades[prioridades["Prob. demanda alta (%)"] >= 65]["Oficina"]
+            rojas = prioridades[prioridades["Prob. actividad alta (%)"] >= 65]["Oficina"]
             cruce = rc[rc["Oficina"].isin(rojas)].sort_values("Días buenos (de 7)", ascending=False)
-            st.markdown(f"**🔴 Oficinas que conviene reforzar ({anio_ref}) y qué tal estará el clima**")
+            st.markdown(f"**🔴 Oficinas con actividad alta esperada ({anio_ref}) y qué tal estará el clima**")
             if cruce.empty:
-                st.info("No hay oficinas con prioridad de refuerzo para el año elegido.")
+                st.info("No hay oficinas con actividad alta esperada para el año elegido.")
             else:
                 st.dataframe(
                     cruce[["Oficina", "Ciudad", "Días buenos (de 7)", "Recomendación"]],
@@ -736,17 +867,17 @@ if tab_inst is not None:
         st.bar_chart(ti.set_index("entidad")["por_100mil"].sort_values(ascending=False).rename("Por 100 mil habitantes"))
 
         if prioridades is not None:
-            rojas = prioridades[prioridades["Prob. demanda alta (%)"] >= 65][["Oficina"]].copy()
+            rojas = prioridades[prioridades["Prob. actividad alta (%)"] >= 65][["Oficina"]].copy()
             rojas["clave"] = rojas["Oficina"].map(CLAVE_ENTIDAD)
             rojas = rojas.merge(ti[["clave", "entidad", "total", "por_100mil"]], on="clave", how="left")
             umbral_bajo = float(ti["por_100mil"].quantile(0.25))
             pocas = rojas[rojas["por_100mil"] <= umbral_bajo].sort_values("por_100mil")
             st.markdown(
-                f"**🔴 Con demanda alta en {anio_ref} y pocas instalaciones** "
+                f"**🔴 Con actividad alta esperada en {anio_ref} y pocas instalaciones** "
                 f"(entre el 25 % de estados con menos: {umbral_bajo:.0f} o menos por cada 100 mil habitantes)"
             )
             if pocas.empty:
-                st.success("Ninguna oficina con demanda alta está entre el 25 % de estados con menos instalaciones por habitante.")
+                st.success("Ninguna oficina con actividad alta está entre el 25 % de estados con menos instalaciones por habitante.")
             else:
                 st.dataframe(
                     pocas[["Oficina", "entidad", "total", "por_100mil"]].rename(
@@ -758,7 +889,7 @@ if tab_inst is not None:
                         "Por 100 mil hab.": st.column_config.NumberColumn(format="%.0f"),
                     },
                 )
-                st.caption("Son oficinas donde reforzar la oferta puede tener más efecto: mucha demanda y poca infraestructura.")
+                st.caption("Son oficinas con mucha actividad y poca infraestructura registrada: conviene revisar si lo que hay alcanza.")
 
         mostrar = ti.rename(
             columns={"entidad": "Estado", "total": "Total", "clubes": "Clubes deportivos", "gimnasios": "Centros de acondicionamiento",
@@ -781,14 +912,21 @@ with st.expander("📋 Información técnica: datos, modelos y confiabilidad"):
         f"**{MET['filas']} registros** de 2013 a 2025. **Solo se usan variables deportivas**: los servicios deportivos a "
         "derechohabientes, el fomento deportivo para pensionados y jubilados y la oficina. Se descartaron los servicios "
         "culturales, sociales y funerarios porque no son deportivos y no mejoraban la precisión.\n"
-        f"- **Demanda alta o baja:** regresión logística. Acierta **{MET['precision_fuera_de_muestra'] * 100:.1f} %** con "
-        f"validación cruzada y **{MET['precision_split'] * 100:.1f} %** en una sola división 80/20 ({MET['filas_prueba']} filas de prueba).\n"
+        "- **Qué mide:** la **actividad** deportiva (cuántos servicios da cada oficina frente a la oficina típica del país). "
+        "No mide cuánta gente necesita o quiere hacer deporte, ni distingue entre poca oferta y poca participación.\n"
+        f"- **Actividad alta o baja:** regresión logística. Acierta **{MET['precision_fuera_de_muestra'] * 100:.1f} %** con "
+        f"validación cruzada y **{MET['precision_split'] * 100:.1f} %** en una sola división 80/20 ({MET['filas_prueba']} filas de prueba). "
+        f"Una regla simple («igual que el año anterior») acierta **{MET['precision_regla_simple'] * 100:.1f} %**: el modelo mejora "
+        f"solo **{(MET['precision_modelo_comparable'] - MET['precision_regla_simple']) * 100:.1f} puntos**, así que se apoya mucho en el historial de cada oficina.\n"
         f"- **Volumen simulado:** regresión Ridge. Explica **{MET['r2_volumen'] * 100:.0f} %** de la variación (R² = "
         f"{MET['r2_volumen']:.2f}) y se equivoca en promedio **{MET['mae_razon']:.2f} veces la oficina típica**: sirve para ver "
         "tendencias, no cifras exactas.\n"
         "- Las cifras se comparan contra la oficina típica del año, porque los volúmenes bajaron mucho desde 2020.\n"
         "- Las estimaciones del resumen y del histórico son **fuera de muestra** (el modelo no vio ese dato al estimarlo).\n"
         "- Se omite *Issstehuixtla* de las vistas: es un centro recreativo con un dato aislado, no una oficina.\n"
+        "- **Por habitante:** se divide entre la población total del estado (INEGI), no solo derechohabientes; las 4 zonas de "
+        "la CDMX y Oficinas Centrales se suman en un solo dato.\n"
+        "- Las recomendaciones de la IA son **ideas para discutir**: no están validadas ni consideran costos o capacidad.\n"
         "- Es una herramienta de **apoyo a la decisión**: el modelo ve asociaciones, no causas."
     )
     st.markdown(
