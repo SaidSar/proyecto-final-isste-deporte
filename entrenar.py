@@ -17,9 +17,9 @@ import joblib
 import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
-from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import accuracy_score
-from sklearn.model_selection import StratifiedKFold, cross_val_predict, cross_val_score, train_test_split
+from sklearn.linear_model import LogisticRegression, Ridge
+from sklearn.metrics import accuracy_score, mean_absolute_error, r2_score
+from sklearn.model_selection import KFold, StratifiedKFold, cross_val_predict, cross_val_score, train_test_split
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
@@ -113,6 +113,15 @@ def crear_modelo():
     return make_pipeline(pre, LogisticRegression(max_iter=2000))
 
 
+def crear_regresor():
+    """Estima el VOLUMEN de servicios deportivos (relativo a la mediana del anio): alimenta las graficas simuladas."""
+    pre = ColumnTransformer([
+        ("oficina", OneHotEncoder(handle_unknown="ignore", sparse_output=False), ["oficina"]),
+        ("numericas", StandardScaler(), COLUMNAS_NUMERICAS + ["tiene_dep_anterior"]),
+    ])
+    return make_pipeline(pre, Ridge(alpha=1.0))
+
+
 # 5. Evaluacion
 print("4. Evaluando el modelo (RegresionLogistica)...")
 cv = cross_val_score(crear_modelo(), X, y, cv=StratifiedKFold(5, shuffle=True, random_state=42), scoring="accuracy")
@@ -127,11 +136,23 @@ print(f"   Precision validacion cruzada 5 grupos:     {cv.mean() * 100:.1f}% (+-
 print(f"   accuracy_score con las {len(y)} filas (fuera de muestra): {precision_oof * 100:.1f}%")
 print(f"   Referencia (modelo que siempre responde lo mismo): {base * 100:.0f}%")
 
+# probabilidades fuera de muestra (mismas particiones) para el panel nacional
+proba_oof = cross_val_predict(crear_modelo(), X, y, cv=StratifiedKFold(5, shuffle=True, random_state=42),
+                              method="predict_proba")[:, list(np.unique(y)).index(1)]
+
+# 5b. Modelo de volumen (regresion) para comparar series REALES vs SIMULADAS
+y_reg = np.log1p(df[OBJETIVO] / df["anio"].map(mediana_objetivo))
+pred_reg = cross_val_predict(crear_regresor(), X, y_reg, cv=KFold(5, shuffle=True, random_state=42))
+r2_volumen = r2_score(y_reg, pred_reg)
+mae_razon = mean_absolute_error(np.expm1(y_reg), np.expm1(pred_reg))
+print(f"   Modelo de volumen (Ridge): R2={r2_volumen:.2f} | error medio = {mae_razon:.2f} veces la mediana nacional")
+
 if cv.mean() < UMBRAL_PRECISION:
     sys.exit("La precision promedio es menor a 80%. No se exporta el modelo.")
 
 # 6. Entrenamiento final con todos los datos y exportacion
 modelo = crear_modelo().fit(X, y)
+regresor = crear_regresor().fit(X, y_reg)
 nombres = modelo[:-1].get_feature_names_out()
 pesos = pd.Series(modelo[-1].coef_[0], index=nombres).sort_values(key=abs, ascending=False)
 print("5. Variables con mas peso en la prediccion (positivo = sube la demanda):")
@@ -144,6 +165,7 @@ anios_ref = sorted(
 )
 paquete = {
     "modelo": modelo,
+    "regresor": regresor,
     "columnas_x": COLUMNAS_X,
     "columnas_numericas": COLUMNAS_NUMERICAS,
     "servicios": SERVICIOS,
@@ -157,12 +179,22 @@ paquete = {
         "precision_split": float(precision_split),
         "precision_cv": float(cv.mean()),
         "precision_fuera_de_muestra": float(precision_oof),
+        "r2_volumen": float(r2_volumen),
+        "mae_razon": float(mae_razon),
         "filas": int(len(df)),
         "filas_prueba": int(len(y_test)),
     },
 }
 joblib.dump(paquete, ARCHIVO_MODELO)
-historico = df[["oficina", "anio", OBJETIVO, ANTERIOR] + SERVICIOS].sort_values(["oficina", "anio"])
+historico = df[["oficina", "anio", OBJETIVO, ANTERIOR] + SERVICIOS].copy()
+mediana_anio = df["anio"].map(mediana_objetivo).values
+historico["mediana_nacional"] = mediana_anio
+historico["razon_real"] = df[OBJETIVO].values / mediana_anio
+historico["razon_sim"] = np.expm1(pred_reg)  # estimada fuera de muestra
+historico["servicios_sim"] = historico["razon_sim"] * mediana_anio
+historico["prob_alta_oof"] = proba_oof
+historico["alta_real"] = y.values
+historico = historico.sort_values(["oficina", "anio"])
 historico.to_csv(ARCHIVO_HISTORICO, index=False)
 print(f"6. Exportado '{ARCHIVO_MODELO.name}' y '{ARCHIVO_HISTORICO.name}' ({len(historico)} filas, "
       f"{len(paquete['oficinas'])} oficinas, anios de referencia: {anios_ref})")
