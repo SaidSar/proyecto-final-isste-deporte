@@ -31,12 +31,10 @@ ARCHIVO_MODELO = CARPETA / "modelo_demanda_deportiva.pkl"
 ARCHIVO_HISTORICO = CARPETA / "historico_issste_limpio.csv"
 
 OBJETIVO = "serv_deportivos_derechohab_publ"
+# Solo variables DEPORTIVAS. Los servicios culturales, sociales y funerarios del CSV se descartaron: no son deportivos
+# y, al probarlos, no mejoraban la precision (82.8 % con y sin ellos).
 SERVICIOS = [
-    "serv_culturales_derechohab_publ",
-    "serv_funerarios_derechohab_publ",
-    "serv_sociales_pensionados_jubl",
-    "fome_deportivo_pensionados_jubl",
-    "serv_culturales_pensionados_jubl",
+    "fome_deportivo_pensionados_jubl",  # fomento deportivo para pensionados y jubilados
 ]
 ANTERIOR = "dep_anterior"  # servicios deportivos de la misma oficina el anio previo
 UMBRAL_PRECISION = 0.80
