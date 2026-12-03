@@ -412,6 +412,7 @@ with st.expander("📖 ¿Cómo usar esta herramienta? (30 segundos)"):
         "   - 🧪 **Real vs. simulado:** compara los datos reales con los que estima el modelo y prueba escenarios.\n"
         "   - 🌦️ **Clima de la semana:** el pronóstico de 7 días para programar actividades al aire libre.\n"
         + ("   - 🏟️ **Instalaciones:** cuántos gimnasios y clubes deportivos hay en cada estado.\n" if INST is not None else "")
+        + "   - ℹ️ **Acerca de:** quién hizo el proyecto y qué parte es nuestra.\n"
         + "3. **Semáforo:** 🔴 actividad alta (revisar si los recursos alcanzan) · 🟡 seguimiento · 🔵 actividad baja "
         "(investigar la causa y promover la participación).\n"
         "4. **⚠️ Aviso:** significa que el semáforo no coincide con el dato real del año o con la lectura por habitante; "
@@ -432,6 +433,8 @@ anio_ref = int(
     st.sidebar.selectbox("Año de los datos", anios, index=len(anios) - 1, help="Año de los datos oficiales que se usarán.")
 )
 st.sidebar.info("Ahora usa las pestañas de la derecha 👉")
+st.sidebar.divider()
+st.sidebar.caption("Proyecto final de **ISOF CLASS** · hecho por **Said** y **Carlos**. Detalles en la pestaña ℹ️ *Acerca de*.")
 
 hist_of = H[H["oficina"] == oficina].set_index("anio")
 mediana_ref = paquete["mediana_objetivo"].get(anio_ref, float("nan"))
@@ -450,9 +453,11 @@ _nombres_tabs = [
 ]
 if INST is not None:
     _nombres_tabs.append("🏟️ Instalaciones")
+_nombres_tabs.append("ℹ️ Acerca de")
 _tabs = st.tabs(_nombres_tabs)
 tab_panel, tab_eval, tab_hist, tab_sim, tab_clima = _tabs[:5]
 tab_inst = _tabs[5] if INST is not None else None
+tab_acerca = _tabs[-1]
 prioridades = None  # se llena en el resumen nacional y se reutiliza en clima e instalaciones
 
 # =============================== RESUMEN NACIONAL ==============================
@@ -904,6 +909,49 @@ if tab_inst is not None:
                 "Por 100 mil hab.": st.column_config.NumberColumn(format="%.0f"),
             },
         )
+
+# =============================== ACERCA DE =====================================
+with tab_acerca:
+    st.subheader("ℹ️ Acerca de este proyecto")
+    st.markdown(
+        "**Coordinación del Deporte en el ISSSTE** es el proyecto final de **ISOF CLASS** "
+        "(categoría *Deporte* de datos.gob.mx)."
+    )
+    c1, c2 = st.columns(2)
+    with c1:
+        st.markdown("#### 👥 Equipo")
+        st.markdown(
+            "- **Said** · GitHub [SaidSar](https://github.com/SaidSar)\n"
+            "- **Carlos** · GitHub [Vikey471](https://github.com/Vikey471)"
+        )
+        st.markdown("#### 🔗 Enlaces")
+        st.markdown(
+            "- Código: [github.com/SaidSar/proyecto-final-isste-deporte]"
+            "(https://github.com/SaidSar/proyecto-final-isste-deporte)\n"
+            "- App: [isste-deporte-sayola-carlitos.streamlit.app](https://isste-deporte-sayola-carlitos.streamlit.app/)"
+        )
+    with c2:
+        st.markdown("#### ✅ Lo que hicimos nosotros")
+        st.markdown(
+            "- La **idea** y el enfoque: apoyar a quien coordina el deporte a decidir dónde mirar primero.\n"
+            "- La **limpieza y unión** de los datos (nombres de oficinas que cambian de un año a otro, solo variables deportivas).\n"
+            "- El **entrenamiento y la evaluación** de los modelos (regresión logística y Ridge, validación cruzada, "
+            "comparación con una regla simple).\n"
+            "- El **semáforo**, los **avisos ⚠️**, la lectura **por habitante** y el simulador de escenarios.\n"
+            "- Todo el **código** de la app y de los scripts que consultan INEGI, el diseño de la interfaz y las "
+            "instrucciones que se le dan a la IA."
+        )
+    st.markdown("#### 📚 Lo que usamos de otros (con crédito)")
+    st.markdown(
+        "- **Datos oficiales del ISSSTE:** *Servicios culturales, sociales, deportivos y recreativos*, publicados en "
+        "[datos.gob.mx](https://www.datos.gob.mx/dataset/servicios_culturales_sociales_deportivos_recreativos).\n"
+        "- **INEGI:** directorio de instalaciones (DENUE) y población por estado.\n"
+        "- **Open-Meteo:** pronóstico del clima, API gratuita.\n"
+        "- **Groq:** modelos de lenguaje que redactan las ideas para discutir (el texto lo genera la IA; nosotros "
+        "escribimos las instrucciones y los datos que recibe).\n"
+        "- **Herramientas de código abierto:** Streamlit, pandas, scikit-learn, NumPy y requests."
+    )
+    st.caption("Los datos y las APIs pertenecen a sus autores; este proyecto es escolar y no es una herramienta oficial del ISSSTE.")
 
 # =============================== INFORMACION TECNICA ===========================
 with st.expander("📋 Información técnica: datos, modelos y confiabilidad"):
