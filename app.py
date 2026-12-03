@@ -434,7 +434,10 @@ anio_ref = int(
 )
 st.sidebar.info("Ahora usa las pestañas de la derecha 👉")
 st.sidebar.divider()
-st.sidebar.caption("Proyecto final de **ISOF CLASS** · hecho por **Said Sarmiento** y **Carlos Ponce**. Detalles en la pestaña ℹ️ *Acerca de*.")
+st.sidebar.caption(
+    "Proyecto final de **Cómputo en la Nube** · Universidad Autónoma de Occidente · hecho por **Said Sarmiento** y "
+    "**Carlos Ponce**. Detalles en la pestaña ℹ️ *Acerca de*."
+)
 
 hist_of = H[H["oficina"] == oficina].set_index("anio")
 mediana_ref = paquete["mediana_objetivo"].get(anio_ref, float("nan"))
@@ -914,8 +917,8 @@ if tab_inst is not None:
 with tab_acerca:
     st.subheader("ℹ️ Acerca de este proyecto")
     st.markdown(
-        "**Coordinación del Deporte en el ISSSTE** es el proyecto final de **ISOF CLASS** "
-        "(categoría *Deporte* de datos.gob.mx)."
+        "**Coordinación del Deporte en el ISSSTE** es el proyecto final de la materia **Cómputo en la Nube** "
+        "(ISOF CLASS) de la **Universidad Autónoma de Occidente**, en la categoría *Deporte* de datos.gob.mx."
     )
     c1, c2 = st.columns(2)
     with c1:

@@ -25,6 +25,8 @@ criterio de quien coordina.
 | ℹ️ **Acerca de** | Quién hizo el proyecto (Said Sarmiento y Carlos Ponce), qué parte es trabajo propio y qué datos y herramientas son de terceros. |
 
 ## Equipo
+Proyecto final de la materia **Cómputo en la Nube**, Universidad Autónoma de Occidente.
+
 - **Said Sarmiento** · GitHub [SaidSar](https://github.com/SaidSar)
 - **Carlos Ponce** · GitHub [Vikey471](https://github.com/Vikey471)
 
