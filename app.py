@@ -434,7 +434,7 @@ anio_ref = int(
 )
 st.sidebar.info("Ahora usa las pestañas de la derecha 👉")
 st.sidebar.divider()
-st.sidebar.caption("Proyecto final de **ISOF CLASS** · hecho por **Said** y **Carlos**. Detalles en la pestaña ℹ️ *Acerca de*.")
+st.sidebar.caption("Proyecto final de **ISOF CLASS** · hecho por **Said Sarmiento** y **Carlos Ponce**. Detalles en la pestaña ℹ️ *Acerca de*.")
 
 hist_of = H[H["oficina"] == oficina].set_index("anio")
 mediana_ref = paquete["mediana_objetivo"].get(anio_ref, float("nan"))
@@ -921,8 +921,8 @@ with tab_acerca:
     with c1:
         st.markdown("#### 👥 Equipo")
         st.markdown(
-            "- **Said** · GitHub [SaidSar](https://github.com/SaidSar)\n"
-            "- **Carlos** · GitHub [Vikey471](https://github.com/Vikey471)"
+            "- **Said Sarmiento** · GitHub [SaidSar](https://github.com/SaidSar)\n"
+            "- **Carlos Ponce** · GitHub [Vikey471](https://github.com/Vikey471)"
         )
         st.markdown("#### 🔗 Enlaces")
         st.markdown(

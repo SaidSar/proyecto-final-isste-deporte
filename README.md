@@ -22,11 +22,11 @@ criterio de quien coordina.
 | 🧪 **Real vs. simulado** | Series reales contra estimadas por el modelo (fuera de muestra), comparación con una regla simple y simulador de escenarios. |
 | 🌦️ **Clima de la semana** | Pronóstico de 7 días por oficina (Open-Meteo, en vivo) para programar actividades al aire libre. |
 | 🏟️ **Instalaciones** | Gimnasios y clubes deportivos por estado (DENUE de INEGI), por cada 100 mil habitantes. |
-| ℹ️ **Acerca de** | Quién hizo el proyecto (Said y Carlos), qué parte es trabajo propio y qué datos y herramientas son de terceros. |
+| ℹ️ **Acerca de** | Quién hizo el proyecto (Said Sarmiento y Carlos Ponce), qué parte es trabajo propio y qué datos y herramientas son de terceros. |
 
 ## Equipo
-- **Said** · GitHub [SaidSar](https://github.com/SaidSar)
-- **Carlos** · GitHub [Vikey471](https://github.com/Vikey471)
+- **Said Sarmiento** · GitHub [SaidSar](https://github.com/SaidSar)
+- **Carlos Ponce** · GitHub [Vikey471](https://github.com/Vikey471)
 
 ## Datos
 - Conjunto oficial: *Servicios culturales, sociales, deportivos y recreativos ofrecidos por el ISSSTE*
